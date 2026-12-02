@@ -1,10 +1,13 @@
 const DATABASE_NAME = "markdown-previewer";
 const DATABASE_VERSION = 1;
 const STORE_NAME = "drafts";
+let databasePromise;
 
 function openDatabase() {
   if (!globalThis.indexedDB) return Promise.reject(new Error("IndexedDB is unavailable"));
-  return new Promise((resolve, reject) => {
+  if (databasePromise) return databasePromise;
+
+  databasePromise = new Promise((resolve, reject) => {
     const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
     request.onupgradeneeded = () => {
       const database = request.result;
@@ -14,7 +17,17 @@ function openDatabase() {
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
+  }).then((database) => {
+    database.onversionchange = () => {
+      database.close();
+      databasePromise = undefined;
+    };
+    return database;
+  }).catch((error) => {
+    databasePromise = undefined;
+    throw error;
   });
+  return databasePromise;
 }
 
 async function runTransaction(mode, operation) {

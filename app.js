@@ -128,7 +128,6 @@ function loadDrafts() {
 }
 
 async function migrateLegacyDrafts(legacyDrafts = drafts) {
-  if (localStorage.getItem("markdown-previewer-drafts-migrated-v1") === "true") return false;
   if (!legacyDrafts.length) return false;
 
   await Promise.all(legacyDrafts.map((draft) => putDraftRecord(draft)));
@@ -139,34 +138,6 @@ async function migrateLegacyDrafts(legacyDrafts = drafts) {
   localStorage.setItem(activeDraftKey, activeDraftId);
   localStorage.setItem("markdown-previewer-drafts-migrated-v1", "true");
   return true;
-}
-
-async function loadDraftRecords() {
-  try {
-    const records = await listDraftRecords();
-    if (records.length) {
-      drafts = records
-        .filter((draft) => draft && typeof draft.id === "string" && typeof draft.content === "string")
-        .map((draft) => ({
-          id: draft.id,
-          name: typeof draft.name === "string" && draft.name.trim() ? draft.name.trim().slice(0, 80) : "Untitled",
-          content: draft.content,
-          updatedAt: Number(draft.updatedAt) || 0,
-          createdAt: Number(draft.createdAt) || Number(draft.updatedAt) || 0,
-          size: typeof draft.size === "number" ? draft.size : new Blob([draft.content]).size,
-        }))
-        .sort((left, right) => (right.updatedAt || 0) - (left.updatedAt || 0));
-      const storedActiveId = localStorage.getItem(activeDraftKey);
-      activeDraftId = drafts.some((draft) => draft.id === storedActiveId)
-        ? storedActiveId
-        : drafts[0].id;
-      return true;
-    }
-  } catch (error) {
-    storageWarning = "Document storage unavailable";
-    console.error("Could not read IndexedDB drafts.", error);
-  }
-  return false;
 }
 
 function persistDrafts() {
@@ -328,7 +299,6 @@ function updatePreview() {
   localStorage.setItem("markdown-previewer-content", markdownInput.value);
   saveActiveDraft({ touch: true });
   draftStatus.textContent = dirty ? "Unsaved file changes" : "Saved locally";
-
   previewUpdateTimer = setTimeout(() => {
     previewUpdateFrame = requestAnimationFrame(() => {
       preview.innerHTML = renderMarkdown(markdownInput.value, globalThis.marked, globalThis.DOMPurify);
@@ -374,8 +344,6 @@ function updatePreviewImmediate() {
   addCodeCopyButtons();
   const words = markdownInput.value.trim().match(/\S+/g)?.length || 0;
   wordCount.textContent = `${words} ${words === 1 ? "word" : "words"}`;
-  localStorage.setItem("markdown-previewer-content", markdownInput.value);
-  saveActiveDraft({ touch: true });
   draftStatus.textContent = dirty ? "Unsaved file changes" : "Saved locally";
   if (!qualityPanel.hidden) renderQualityResults();
   if (!outlinePanel.hidden) renderOutline();
@@ -796,27 +764,57 @@ window.addEventListener("resize", applyPaneRatio);
 mobileLayout.addEventListener("change", applyPaneRatio);
 applyPaneRatio();
 
+const hasSavedLocalDrafts = (() => {
+  try {
+    const stored = JSON.parse(localStorage.getItem(draftsKey) || "[]");
+    return Array.isArray(stored) && stored.some((draft) => draft && typeof draft.id === "string" && typeof draft.content === "string");
+  } catch {
+    return false;
+  }
+})();
+
 loadDrafts();
 renderDraftPicker();
+const startupDrafts = drafts.map((draft) => ({ ...draft }));
+const startupDraftId = activeDraftId;
+markdownInput.value = activeDraft()?.content ?? starter;
+exportedBaseline = markdownInput.value;
+updatePreviewImmediate();
+
 async function initializeDraftStorage() {
-  const legacyDrafts = drafts.map((draft) => ({ ...draft }));
-  await loadDraftRecords();
-  let migratedLegacy = false;
   try {
-    migratedLegacy = await migrateLegacyDrafts(legacyDrafts);
+    const records = await listDraftRecords();
+    if (!hasSavedLocalDrafts && records.length) {
+      drafts = records
+        .filter((draft) => draft && typeof draft.id === "string" && typeof draft.content === "string")
+        .map((draft) => ({
+          id: draft.id,
+          name: typeof draft.name === "string" && draft.name.trim() ? draft.name.trim().slice(0, 80) : "Untitled",
+          content: draft.content,
+          updatedAt: Number(draft.updatedAt) || 0,
+          createdAt: Number(draft.createdAt) || Number(draft.updatedAt) || 0,
+          size: typeof draft.size === "number" ? draft.size : new Blob([draft.content]).size,
+        }))
+        .sort((left, right) => (right.updatedAt || 0) - (left.updatedAt || 0));
+      activeDraftId = drafts.some((draft) => draft.id === startupDraftId) ? startupDraftId : drafts[0].id;
+      persistDrafts();
+      const selected = activeDraft();
+      if (selected && markdownInput.value === exportedBaseline && !dirty) {
+        markdownInput.value = selected.content;
+        exportedBaseline = selected.content;
+        renderDraftPicker();
+        updatePreviewImmediate();
+      }
+    } else if (records.length === 0 || localStorage.getItem("markdown-previewer-drafts-migrated-v1") !== "true") {
+      await migrateLegacyDrafts(startupDrafts);
+    }
   } catch (error) {
-    storageWarning = "Could not migrate browser drafts";
-    console.error("Could not migrate legacy drafts.", error);
+    storageWarning = "Using browser-local draft storage";
+    draftStatus.textContent = storageWarning;
+    console.error("IndexedDB is unavailable; continuing with browser-local drafts.", error);
   }
-  const initialDraft = migratedLegacy
-    ? legacyDrafts.find((draft) => draft.id === activeDraftId) || legacyDrafts[0]
-    : activeDraft();
-  markdownInput.value = initialDraft?.content ?? starter;
-  exportedBaseline = markdownInput.value;
-  renderDraftPicker();
-  updatePreviewImmediate();
 }
-initializeDraftStorage();
+void initializeDraftStorage();
 markdownInput.addEventListener("input", () => {
   dirty = markdownInput.value !== exportedBaseline;
   draftStatus.textContent = dirty ? "Unsaved file changes" : "Saved locally";
