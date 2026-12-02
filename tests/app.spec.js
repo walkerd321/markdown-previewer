@@ -280,6 +280,21 @@ test("highlights Markdown in the editor without changing its source", async ({ p
   await expect(editor).not.toHaveClass(/syntax-highlighted/);
 });
 
+test("uses a local worker for medium-sized editor highlights", async ({ page }) => {
+  let workerStarted = false;
+  page.on("worker", (worker) => {
+    if (worker.url().endsWith("/highlight-worker.js")) workerStarted = true;
+  });
+  const source = `# Worker highlight\n\n${"A medium-sized paragraph. ".repeat(250)}`;
+  const editor = page.getByRole("textbox", { name: "Markdown input" });
+  await editor.fill(source);
+
+  await expect.poll(() => workerStarted).toBe(true);
+  await expect(page.locator("#editorHighlight .hljs-section")).toContainText("# Worker highlight");
+  await expect(page.locator("#editorHighlight")).toHaveText(source);
+  await expect(editor).toHaveValue(source);
+});
+
 test("pauses editor syntax highlighting for large documents", async ({ page }) => {
   const editor = page.getByRole("textbox", { name: "Markdown input" });
   await editor.fill("x".repeat(100_001));

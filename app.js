@@ -32,6 +32,10 @@ const activeLineHighlight = document.querySelector("#activeLineHighlight");
 const editorHighlight = document.querySelector("#editorHighlight");
 const editorHighlightCode = editorHighlight.querySelector("code");
 const syntaxHighlightButton = document.querySelector("#syntaxHighlightButton");
+let editorHighlightWorker = null;
+let editorHighlightWorkerFailed = false;
+let nextHighlightRequestId = 0;
+let currentHighlightRequestId = 0;
 const shortcutDialog = document.querySelector("#shortcutDialog");
 const outlineToggle = document.querySelector("#outlineToggle");
 const outlinePanel = document.querySelector("#outlinePanel");
@@ -305,8 +309,47 @@ let renderedLineCount = 0;
 const MAX_HIGHLIGHT_CHARS = 100_000;
 let syntaxHighlightEnabled = localStorage.getItem("markdown-previewer-syntax-highlight") !== "false";
 
+function getEditorHighlightWorker() {
+  if (editorHighlightWorker || editorHighlightWorkerFailed || typeof Worker === "undefined") return editorHighlightWorker;
+  try {
+    editorHighlightWorker = new Worker(new URL("./highlight-worker.js", import.meta.url));
+    editorHighlightWorker.addEventListener("message", (event) => {
+      if (event.data.requestId !== currentHighlightRequestId
+        || !syntaxHighlightEnabled
+        || markdownInput.value.length > MAX_HIGHLIGHT_CHARS) return;
+      editorHighlightCode.innerHTML = event.data.html;
+      editorHighlight.scrollTop = markdownInput.scrollTop;
+      editorHighlight.scrollLeft = markdownInput.scrollLeft;
+    });
+    editorHighlightWorker.addEventListener("error", (event) => {
+      console.error("Markdown highlighting worker failed.", event.error || event.message);
+      showToast("Background highlighting failed; using synchronous highlighting.");
+      editorHighlightWorker.terminate();
+      editorHighlightWorker = null;
+      editorHighlightWorkerFailed = true;
+      renderEditorHighlight();
+    });
+  } catch (error) {
+    console.error("Could not start the Markdown highlighting worker.", error);
+    showToast("Background highlighting is unavailable; using synchronous highlighting.");
+    editorHighlightWorkerFailed = true;
+    editorHighlightWorker = null;
+  }
+  return editorHighlightWorker;
+}
+
+function highlightMarkdownSynchronously(source) {
+  editorHighlightCode.innerHTML = globalThis.hljs.highlight(source, {
+    language: "markdown",
+    ignoreIllegals: true,
+  }).value;
+}
+
 function renderEditorHighlight() {
-  const tooLarge = markdownInput.value.length > MAX_HIGHLIGHT_CHARS;
+  const source = markdownInput.value;
+  const requestId = ++nextHighlightRequestId;
+  currentHighlightRequestId = requestId;
+  const tooLarge = source.length > MAX_HIGHLIGHT_CHARS;
   syntaxHighlightButton.setAttribute("aria-pressed", String(syntaxHighlightEnabled));
   syntaxHighlightButton.title = tooLarge && syntaxHighlightEnabled
     ? `Syntax highlighting pauses above ${MAX_HIGHLIGHT_CHARS.toLocaleString()} characters.`
@@ -318,14 +361,23 @@ function renderEditorHighlight() {
     return;
   }
 
-  editorHighlightCode.innerHTML = globalThis.hljs.highlight(markdownInput.value, {
-    language: "markdown",
-    ignoreIllegals: true,
-  }).value;
   editorHighlight.hidden = false;
   markdownInput.classList.add("syntax-highlighted");
   editorHighlight.scrollTop = markdownInput.scrollTop;
   editorHighlight.scrollLeft = markdownInput.scrollLeft;
+
+  if (source.length < 5_000) {
+    highlightMarkdownSynchronously(source);
+    return;
+  }
+
+  const worker = getEditorHighlightWorker();
+  if (!worker) {
+    highlightMarkdownSynchronously(source);
+    return;
+  }
+  editorHighlightCode.textContent = source;
+  worker.postMessage({ requestId, source });
 }
 
 function updateLineNumbers() {

@@ -14,6 +14,7 @@ const APP_ASSETS = [
   "./vendor/marked.umd.js",
   "./vendor/purify.min.js",
   "./vendor/highlight.min.js",
+  "./highlight-worker.js",
 ];
 
 self.addEventListener("install", (event) => {
