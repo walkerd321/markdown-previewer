@@ -12,7 +12,7 @@ The application already includes:
 - Light, dark, and system themes
 - Resizable editor/preview panes with mobile stacking
 - Find/replace, document outline, heading IDs, and Markdown quality diagnostics
-- Keyboard formatting shortcuts and synchronized editor/preview scrolling
+- Keyboard formatting shortcuts, active-line highlighting, and source-aware editor/preview scrolling
 - Distraction-free focus mode and pasted-image embedding
 - Debounced rendering for large documents and copy controls for code blocks
 - Installable PWA support, offline caching, privacy/security/support documents, CSP, tests, GitHub Pages deployment, and semantic versioning
@@ -34,7 +34,7 @@ The remaining work should:
 
 **Priority: high**
 
-**Release status: in progress; v2.7.0 added cross-draft search, line numbers, formatting controls, and shortcut help. v2.8.0 adds case-sensitive and whole-word search.**
+**Release status: in progress; v2.7.0 added cross-draft search, line numbers, formatting controls, and shortcut help. v2.8.0 added case-sensitive and whole-word search. v2.9.0 adds source-aware scrolling and active-line highlighting.**
 
 - Add a document picker for recent drafts and explicit open/save actions.
 - Store named drafts in IndexedDB instead of relying only on localStorage.
@@ -57,12 +57,13 @@ The remaining work should:
 
 **Priority: high**
 
-- Add find/replace across all named drafts.
+**Delivered across v2.7.0–v2.9.0:** cross-draft search, case/whole-word matching, formatting toolbar, shortcut reference, source line numbers, active-line highlight, and source-aware synchronized scrolling.
+
+- Add replace across all named drafts.
 - Add regular-expression search once it can run without blocking the editor.
 - Add undo/redo-aware formatting actions.
 - Add syntax highlighting in the editor.
-- Add optional line numbers and active-line highlighting.
-- Implement accurate synchronized scrolling for headings and block structure.
+- Make line numbers optional.
 - Add foldable sections and a mobile-friendly outline.
 - Add keyboard shortcut customization.
 - Add focus, selection, and cursor-position status.
@@ -206,19 +207,23 @@ The remaining work should:
 
 ### v2.9.0: editing performance
 
-- Syntax highlighting and active-line highlighting
-- Improved synchronized scrolling
+- Source-aware synchronized scrolling across headings, paragraphs, lists, tables, and code blocks
+- Active-line highlighting
+
+### v2.10.0: editing performance
+
+- Syntax highlighting
 - Worker-based parsing and large-document protections
 - Foldable sections and mobile outline
 
-### v2.10.0: publishing
+### v2.11.0: publishing
 
 - Mermaid and task lists
 - Front matter
 - Enhanced HTML/PDF export
 - Image file workflow
 
-### v2.11.0: accessibility
+### v2.12.0: accessibility
 
 - Keyboard and screen-reader audit
 - Reduced motion
