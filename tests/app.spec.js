@@ -500,7 +500,7 @@ test("folds preview sections without changing Markdown source", async ({ page })
 
   await page.emulateMedia({ media: "print" });
   await expect(detailsContent).toHaveCSS("display", "block");
-  await page.emulateMedia({ media: null });
+  await page.emulateMedia({ media: "screen" });
   await expect(detailsContent).toBeHidden();
 
   await detailsToggle.click();
