@@ -305,6 +305,11 @@ test("highlights recognized fenced-code languages and leaves unknown ones readab
   const unknownCode = page.locator("#preview pre code");
   await expect(unknownCode).toContainText("const plain = 1;");
   await expect(unknownCode.locator(".hljs-keyword")).toHaveCount(0);
+
+  await editor.fill("```html\n<script>alert(1)</script>\n```");
+  const htmlCode = page.locator("#preview pre code");
+  await expect(htmlCode).toContainText("<script>alert(1)</script>");
+  await expect(htmlCode.locator("script")).toHaveCount(0);
 });
 
 test("embeds a pasted image as a local Markdown data URL", async ({ page }) => {
