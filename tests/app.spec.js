@@ -280,6 +280,21 @@ test("highlights Markdown in the editor without changing its source", async ({ p
   await expect(editor).not.toHaveClass(/syntax-highlighted/);
 });
 
+test("uses a local worker for medium-sized editor highlights", async ({ page }) => {
+  let workerStarted = false;
+  page.on("worker", (worker) => {
+    if (worker.url().endsWith("/highlight-worker.js")) workerStarted = true;
+  });
+  const source = `# Worker highlight\n\n${"A medium-sized paragraph. ".repeat(250)}`;
+  const editor = page.getByRole("textbox", { name: "Markdown input" });
+  await editor.fill(source);
+
+  await expect.poll(() => workerStarted).toBe(true);
+  await expect(page.locator("#editorHighlight .hljs-section")).toContainText("# Worker highlight");
+  await expect(page.locator("#editorHighlight")).toHaveText(source);
+  await expect(editor).toHaveValue(source);
+});
+
 test("pauses editor syntax highlighting for large documents", async ({ page }) => {
   const editor = page.getByRole("textbox", { name: "Markdown input" });
   await editor.fill("x".repeat(100_001));
@@ -288,6 +303,28 @@ test("pauses editor syntax highlighting for large documents", async ({ page }) =
   await expect(page.locator("#editorHighlight")).toBeHidden();
   await expect(page.getByRole("button", { name: "Toggle syntax highlighting" }))
     .toHaveAttribute("title", /pauses above 100,000 characters/i);
+});
+
+test("highlights recognized fenced-code languages and leaves unknown ones readable", async ({ page }) => {
+  const editor = page.getByRole("textbox", { name: "Markdown input" });
+  const source = "```javascript\nconst answer = 42;\n```";
+  await editor.fill(source);
+
+  const code = page.locator("#preview pre code");
+  await expect(code).toContainText("const answer = 42;");
+  await expect(code.locator(".hljs-keyword").first()).toHaveText("const");
+  await expect(code.locator(".hljs-number").first()).toHaveText("42");
+  await expect(editor).toHaveValue(source);
+
+  await editor.fill("```not-a-real-language\nconst plain = 1;\n```");
+  const unknownCode = page.locator("#preview pre code");
+  await expect(unknownCode).toContainText("const plain = 1;");
+  await expect(unknownCode.locator(".hljs-keyword")).toHaveCount(0);
+
+  await editor.fill("```html\n<script>alert(1)</script>\n```");
+  const htmlCode = page.locator("#preview pre code");
+  await expect(htmlCode).toContainText("<script>alert(1)</script>");
+  await expect(htmlCode.locator("script")).toHaveCount(0);
 });
 
 test("embeds a pasted image as a local Markdown data URL", async ({ page }) => {
@@ -444,6 +481,32 @@ test("shows a clickable document outline", async ({ page }) => {
     (input) => input.value.slice(input.selectionStart, input.selectionEnd),
   );
   expect(selectedText).toBe("## Details");
+});
+
+test("folds preview sections without changing Markdown source", async ({ page }) => {
+  const source = "# Overview\n\nIntro\n\n## Details\n\nBody\n\n### Example\n\nNested body\n\n# Appendix\n\nLast section";
+  const editor = page.getByRole("textbox", { name: "Markdown input" });
+  await editor.fill(source);
+
+  const detailsToggle = page.locator("#preview h2 .section-fold");
+  const detailsContent = page.locator("#preview h2").locator("xpath=..").locator(".preview-section-content").first();
+  await expect(detailsToggle).toBeVisible();
+  await detailsToggle.click();
+  await expect(detailsToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(detailsContent).toBeHidden();
+  await expect(page.locator("#preview h3")).toBeHidden();
+  await expect(page.locator("#preview h1").nth(1)).toBeVisible();
+  await expect(editor).toHaveValue(source);
+
+  await page.emulateMedia({ media: "print" });
+  await expect(detailsContent).toHaveCSS("display", "block");
+  await page.emulateMedia({ media: null });
+  await expect(detailsContent).toBeHidden();
+
+  await detailsToggle.click();
+  await expect(detailsToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#preview h3")).toBeVisible();
+  await expect(editor).toHaveValue(source);
 });
 
 test("reports Markdown quality issues and jumps to their source", async ({ page }) => {

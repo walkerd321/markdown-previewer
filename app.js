@@ -32,6 +32,10 @@ const activeLineHighlight = document.querySelector("#activeLineHighlight");
 const editorHighlight = document.querySelector("#editorHighlight");
 const editorHighlightCode = editorHighlight.querySelector("code");
 const syntaxHighlightButton = document.querySelector("#syntaxHighlightButton");
+let editorHighlightWorker = null;
+let editorHighlightWorkerFailed = false;
+let nextHighlightRequestId = 0;
+let currentHighlightRequestId = 0;
 const shortcutDialog = document.querySelector("#shortcutDialog");
 const outlineToggle = document.querySelector("#outlineToggle");
 const outlinePanel = document.querySelector("#outlinePanel");
@@ -305,8 +309,47 @@ let renderedLineCount = 0;
 const MAX_HIGHLIGHT_CHARS = 100_000;
 let syntaxHighlightEnabled = localStorage.getItem("markdown-previewer-syntax-highlight") !== "false";
 
+function getEditorHighlightWorker() {
+  if (editorHighlightWorker || editorHighlightWorkerFailed || typeof Worker === "undefined") return editorHighlightWorker;
+  try {
+    editorHighlightWorker = new Worker(new URL("./highlight-worker.js", import.meta.url));
+    editorHighlightWorker.addEventListener("message", (event) => {
+      if (event.data.requestId !== currentHighlightRequestId
+        || !syntaxHighlightEnabled
+        || markdownInput.value.length > MAX_HIGHLIGHT_CHARS) return;
+      editorHighlightCode.innerHTML = event.data.html;
+      editorHighlight.scrollTop = markdownInput.scrollTop;
+      editorHighlight.scrollLeft = markdownInput.scrollLeft;
+    });
+    editorHighlightWorker.addEventListener("error", (event) => {
+      console.error("Markdown highlighting worker failed.", event.error || event.message);
+      showToast("Background highlighting failed; using synchronous highlighting.");
+      editorHighlightWorker.terminate();
+      editorHighlightWorker = null;
+      editorHighlightWorkerFailed = true;
+      renderEditorHighlight();
+    });
+  } catch (error) {
+    console.error("Could not start the Markdown highlighting worker.", error);
+    showToast("Background highlighting is unavailable; using synchronous highlighting.");
+    editorHighlightWorkerFailed = true;
+    editorHighlightWorker = null;
+  }
+  return editorHighlightWorker;
+}
+
+function highlightMarkdownSynchronously(source) {
+  editorHighlightCode.innerHTML = globalThis.hljs.highlight(source, {
+    language: "markdown",
+    ignoreIllegals: true,
+  }).value;
+}
+
 function renderEditorHighlight() {
-  const tooLarge = markdownInput.value.length > MAX_HIGHLIGHT_CHARS;
+  const source = markdownInput.value;
+  const requestId = ++nextHighlightRequestId;
+  currentHighlightRequestId = requestId;
+  const tooLarge = source.length > MAX_HIGHLIGHT_CHARS;
   syntaxHighlightButton.setAttribute("aria-pressed", String(syntaxHighlightEnabled));
   syntaxHighlightButton.title = tooLarge && syntaxHighlightEnabled
     ? `Syntax highlighting pauses above ${MAX_HIGHLIGHT_CHARS.toLocaleString()} characters.`
@@ -318,14 +361,23 @@ function renderEditorHighlight() {
     return;
   }
 
-  editorHighlightCode.innerHTML = globalThis.hljs.highlight(markdownInput.value, {
-    language: "markdown",
-    ignoreIllegals: true,
-  }).value;
   editorHighlight.hidden = false;
   markdownInput.classList.add("syntax-highlighted");
   editorHighlight.scrollTop = markdownInput.scrollTop;
   editorHighlight.scrollLeft = markdownInput.scrollLeft;
+
+  if (source.length < 5_000) {
+    highlightMarkdownSynchronously(source);
+    return;
+  }
+
+  const worker = getEditorHighlightWorker();
+  if (!worker) {
+    highlightMarkdownSynchronously(source);
+    return;
+  }
+  editorHighlightCode.textContent = source;
+  worker.postMessage({ requestId, source });
 }
 
 function updateLineNumbers() {
@@ -355,8 +407,12 @@ function updatePreview() {
   renderEditorHighlight();
   previewUpdateTimer = setTimeout(() => {
     previewUpdateFrame = requestAnimationFrame(() => {
-      preview.innerHTML = renderMarkdown(markdownInput.value, globalThis.marked, globalThis.DOMPurify, { sourceMetadata: true });
+      preview.innerHTML = renderMarkdown(markdownInput.value, globalThis.marked, globalThis.DOMPurify, {
+        sourceMetadata: true,
+        highlightCodeBlocks: markdownInput.value.length <= MAX_HIGHLIGHT_CHARS,
+      });
       addCodeCopyButtons();
+      addCollapsibleSections();
       const words = markdownInput.value.trim().match(/\S+/g)?.length || 0;
       wordCount.textContent = `${words} ${words === 1 ? "word" : "words"}`;
       localStorage.setItem("markdown-previewer-content", markdownInput.value);
@@ -391,11 +447,58 @@ function addCodeCopyButtons() {
   }
 }
 
+function addCollapsibleSections() {
+  const contents = document.createDocumentFragment();
+  const sections = [];
+
+  for (const node of [...preview.childNodes]) {
+    const heading = node.nodeType === Node.ELEMENT_NODE && /^H[1-6]$/.test(node.tagName)
+      ? node
+      : null;
+    if (!heading) {
+      (sections.at(-1)?.content || contents).append(node);
+      continue;
+    }
+
+    const level = Number(heading.tagName.slice(1));
+    while (sections.length && sections.at(-1).level >= level) sections.pop();
+
+    const section = document.createElement("section");
+    section.className = "preview-section";
+    section.dataset.headingLevel = String(level);
+    const content = document.createElement("div");
+    content.className = "preview-section-content";
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "section-fold";
+    toggle.setAttribute("aria-label", "Collapse section");
+    toggle.setAttribute("aria-expanded", "true");
+    toggle.setAttribute("aria-controls", `preview-section-${sections.length}-${heading.dataset.sourceLine || level}`);
+    content.id = toggle.getAttribute("aria-controls");
+    toggle.addEventListener("click", () => {
+      const expanded = toggle.getAttribute("aria-expanded") === "true";
+      toggle.setAttribute("aria-expanded", String(!expanded));
+      toggle.setAttribute("aria-label", expanded ? "Expand section" : "Collapse section");
+      content.hidden = expanded;
+    });
+    heading.append(toggle);
+    section.append(heading, content);
+    (sections.at(-1)?.content || contents).append(section);
+    sections.push({ level, content });
+  }
+
+  preview.replaceChildren(contents);
+}
+
 function updatePreviewImmediate() {
   if (previewUpdateTimer) clearTimeout(previewUpdateTimer);
   if (previewUpdateFrame) cancelAnimationFrame(previewUpdateFrame);
-  preview.innerHTML = renderMarkdown(markdownInput.value, globalThis.marked, globalThis.DOMPurify, { sourceMetadata: true });
+  preview.innerHTML = renderMarkdown(markdownInput.value, globalThis.marked, globalThis.DOMPurify, {
+    sourceMetadata: true,
+    highlightCodeBlocks: markdownInput.value.length <= MAX_HIGHLIGHT_CHARS,
+  });
   addCodeCopyButtons();
+  addCollapsibleSections();
   const words = markdownInput.value.trim().match(/\S+/g)?.length || 0;
   wordCount.textContent = `${words} ${words === 1 ? "word" : "words"}`;
   updateLineNumbers();
@@ -844,16 +947,19 @@ let scrollingFromPreview = false;
 function getPreviewSourceBlocks() {
   const previewBounds = preview.getBoundingClientRect();
   const paddingTop = Number.parseFloat(getComputedStyle(preview).paddingTop) || 0;
-  return [...preview.querySelectorAll("[data-source-line]")].map((element) => {
-    const bounds = element.getBoundingClientRect();
-    return {
-      element,
-      startLine: Number(element.dataset.sourceLine),
-      endLine: Number(element.dataset.sourceEndLine),
-      top: bounds.top - previewBounds.top + preview.scrollTop - paddingTop,
-      height: Math.max(bounds.height, 1),
-    };
-  }).filter((block) => Number.isFinite(block.startLine) && Number.isFinite(block.endLine));
+  return [...preview.querySelectorAll("[data-source-line]")]
+    .filter((element) => element.getClientRects().length > 0)
+    .map((element) => {
+      const bounds = element.getBoundingClientRect();
+      return {
+        element,
+        startLine: Number(element.dataset.sourceLine),
+        endLine: Number(element.dataset.sourceEndLine),
+        top: bounds.top - previewBounds.top + preview.scrollTop - paddingTop,
+        height: Math.max(bounds.height, 1),
+      };
+    })
+    .filter((block) => Number.isFinite(block.startLine) && Number.isFinite(block.endLine));
 }
 
 function scrollPreviewToSourceLine(line) {
