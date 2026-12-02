@@ -34,7 +34,7 @@ The remaining work should:
 
 **Priority: high**
 
-**Release status: in progress; v2.7.0 added cross-draft search, line numbers, formatting controls, and shortcut help. v2.8.0 added case-sensitive and whole-word search. v2.9.0 adds source-aware scrolling and active-line highlighting.**
+**Release status: in progress; v2.7.0 added cross-draft search, line numbers, formatting controls, and shortcut help. v2.8.0 added case-sensitive and whole-word search. v2.9.0 added source-aware scrolling and active-line highlighting. v2.10.0 adds toggleable Markdown syntax highlighting.**
 
 - Add a document picker for recent drafts and explicit open/save actions.
 - Store named drafts in IndexedDB instead of relying only on localStorage.
@@ -59,10 +59,12 @@ The remaining work should:
 
 **Delivered across v2.7.0–v2.9.0:** cross-draft search, case/whole-word matching, formatting toolbar, shortcut reference, source line numbers, active-line highlight, and source-aware synchronized scrolling.
 
+**Delivered in v2.10.0:** toggleable Markdown source highlighting, with plain-text editing retained for large documents.
+
 - Add replace across all named drafts.
 - Add regular-expression search once it can run without blocking the editor.
 - Add undo/redo-aware formatting actions.
-- Add syntax highlighting in the editor.
+- Add language-aware highlighting inside fenced code blocks.
 - Make line numbers optional.
 - Add foldable sections and a mobile-friendly outline.
 - Add keyboard shortcut customization.
@@ -212,18 +214,22 @@ The remaining work should:
 
 ### v2.10.0: editing performance
 
-- Syntax highlighting
+- Toggleable Markdown source syntax highlighting
+
+### v2.11.0: editing performance
+
+- Language-aware code-fence highlighting
 - Worker-based parsing and large-document protections
 - Foldable sections and mobile outline
 
-### v2.11.0: publishing
+### v2.12.0: publishing
 
 - Mermaid and task lists
 - Front matter
 - Enhanced HTML/PDF export
 - Image file workflow
 
-### v2.12.0: accessibility
+### v2.13.0: accessibility
 
 - Keyboard and screen-reader audit
 - Reduced motion

@@ -91,7 +91,7 @@ jobs:
           cp index.html app.js renderer.js quality.js markdown-headings.js drafts-store.js styles.css favicon.svg manifest.webmanifest sw.js _site/
           cp -R vendor _site/vendor
           printf '{"version":"%s"}\n' "$APP_VERSION" > _site/version.json
-          for asset in app.js renderer.js quality.js markdown-headings.js drafts-store.js manifest.webmanifest sw.js version.json; do
+          for asset in app.js renderer.js quality.js markdown-headings.js drafts-store.js manifest.webmanifest sw.js version.json vendor/highlight.min.js; do
             test -s "_site/$asset"
           done
       - name: Upload Pages artifact

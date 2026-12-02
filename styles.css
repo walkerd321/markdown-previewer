@@ -15,6 +15,8 @@
   --link: #4c61dd;
   --code: #f3f4f7;
   --danger: #a3262f;
+  --syntax-string: #26734d;
+  --syntax-meta: #894c9b;
 }
 
 :root[data-theme="dark"] {
@@ -34,6 +36,8 @@
   --link: #acb8ff;
   --code: #2b3443;
   --danger: #ff929a;
+  --syntax-string: #78d69b;
+  --syntax-meta: #d3a4ff;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -54,6 +58,8 @@
     --link: #acb8ff;
     --code: #2b3443;
     --danger: #ff929a;
+    --syntax-string: #78d69b;
+    --syntax-meta: #d3a4ff;
   }
 }
 
@@ -549,6 +555,66 @@ textarea {
   pointer-events: none;
 }
 
+.editor-highlight {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 44px;
+  overflow: hidden;
+  margin: 0;
+  border: 0;
+  padding: 24px 28px;
+  color: var(--editor-ink);
+  background: transparent;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 14px;
+  line-height: 1.72;
+  tab-size: 2;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.editor-highlight code {
+  display: block;
+  min-width: max-content;
+  font: inherit;
+}
+
+.editor-highlight .hljs-section,
+.editor-highlight .hljs-bullet {
+  color: var(--blue);
+  font-weight: 700;
+}
+
+.editor-highlight .hljs-strong {
+  font-weight: 700;
+}
+
+.editor-highlight .hljs-emphasis {
+  font-style: italic;
+}
+
+.editor-highlight .hljs-link,
+.editor-highlight .hljs-string {
+  color: var(--syntax-string);
+}
+
+.editor-highlight .hljs-code,
+.editor-highlight .hljs-quote {
+  color: var(--muted);
+}
+
+.editor-highlight .hljs-meta,
+.editor-highlight .hljs-keyword {
+  color: var(--syntax-meta);
+}
+
+.format-toolbar #syntaxHighlightButton[aria-pressed="true"] {
+  color: var(--blue);
+}
+
 .shortcut-help {
   color: var(--muted);
   font-size: 10px;
@@ -639,6 +705,17 @@ textarea {
   font-size: 14px;
   line-height: 1.72;
   tab-size: 2;
+}
+
+#markdown.syntax-highlighted {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: var(--editor-ink);
+}
+
+#markdown.syntax-highlighted::selection {
+  color: transparent;
+  background: color-mix(in srgb, var(--blue) 28%, transparent);
 }
 
 .preview {
