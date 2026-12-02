@@ -208,6 +208,11 @@ test("duplicates and deletes the active draft", async ({ page }) => {
 
 test("migrates legacy localStorage drafts into document storage", async ({ page }) => {
   await page.evaluate(() => {
+    localStorage.clear();
+    indexedDB.deleteDatabase("markdown-previewer");
+  });
+  await page.waitForTimeout(100);
+  await page.evaluate(() => {
     localStorage.setItem("markdown-previewer-drafts-v1", JSON.stringify([
       { id: "legacy-draft", name: "Legacy", content: "# Legacy document", updatedAt: Date.now() },
     ]));

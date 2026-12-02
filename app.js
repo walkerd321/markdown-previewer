@@ -801,13 +801,16 @@ renderDraftPicker();
 async function initializeDraftStorage() {
   const legacyDrafts = drafts.map((draft) => ({ ...draft }));
   await loadDraftRecords();
+  let migratedLegacy = false;
   try {
-    await migrateLegacyDrafts(legacyDrafts);
+    migratedLegacy = await migrateLegacyDrafts(legacyDrafts);
   } catch (error) {
     storageWarning = "Could not migrate browser drafts";
     console.error("Could not migrate legacy drafts.", error);
   }
-  const initialDraft = activeDraft();
+  const initialDraft = migratedLegacy
+    ? legacyDrafts.find((draft) => draft.id === activeDraftId) || legacyDrafts[0]
+    : activeDraft();
   markdownInput.value = initialDraft?.content ?? starter;
   exportedBaseline = markdownInput.value;
   renderDraftPicker();
