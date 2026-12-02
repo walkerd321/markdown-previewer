@@ -103,6 +103,8 @@ textarea {
   gap: 6px;
   min-width: 0;
   margin: 0 12px;
+  position: relative;
+  z-index: 2;
 }
 
 .sync-scroll-control {

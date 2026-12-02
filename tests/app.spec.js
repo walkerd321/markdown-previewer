@@ -192,6 +192,34 @@ test("creates, renames, switches, and preserves named drafts", async ({ page }) 
   await expect(page.getByRole("textbox", { name: "Markdown input" })).toHaveValue("# Project notes");
 });
 
+test("duplicates and deletes the active draft", async ({ page }) => {
+  await page.getByLabel("Draft name").fill("Source");
+  await page.getByLabel("Draft name").press("Enter");
+  await page.getByRole("textbox", { name: "Markdown input" }).fill("# Source content");
+  await page.getByRole("button", { name: "Duplicate" }).click();
+
+  await expect(page.getByLabel("Draft name")).toHaveValue("Source Copy");
+  await expect(page.getByRole("textbox", { name: "Markdown input" })).toHaveValue("# Source content");
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByLabel("Draft name")).not.toHaveValue("Source Copy");
+});
+
+test("migrates legacy localStorage drafts into document storage", async ({ page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem("markdown-previewer-drafts-v1", JSON.stringify([
+      { id: "legacy-draft", name: "Legacy", content: "# Legacy document", updatedAt: Date.now() },
+    ]));
+    localStorage.setItem("markdown-previewer-active-draft", "legacy-draft");
+    localStorage.removeItem("markdown-previewer-drafts-migrated-v1");
+  });
+  await page.reload();
+
+  await expect(page.getByLabel("Draft", { exact: true }).locator("option")).toContainText(["Legacy"]);
+  await expect(page.getByRole("textbox", { name: "Markdown input" })).toHaveValue("# Legacy document");
+});
+
 test("finds, replaces, and navigates document text", async ({ page }) => {
   const editor = page.getByRole("textbox", { name: "Markdown input" });
   await editor.fill("Alpha beta\nAlpha gamma");

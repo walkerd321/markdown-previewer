@@ -1,5 +1,6 @@
 import { renderMarkdown } from "./renderer.js";
 import { checkMarkdownQuality } from "./quality.js";
+import { deleteDraftRecord, listDraftRecords, putDraftRecord } from "./drafts-store.js";
 
 const markdownInput = document.querySelector("#markdown");
 const preview = document.querySelector("#preview");
@@ -83,6 +84,7 @@ let drafts = [];
 let activeDraftId = "";
 let dirty = false;
 let exportedBaseline = "";
+let storageWarning = "";
 
 function createDraftId() {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
@@ -100,6 +102,8 @@ function loadDrafts() {
           name: typeof draft.name === "string" && draft.name.trim() ? draft.name.trim().slice(0, 80) : "Untitled",
           content: draft.content,
           updatedAt: Number(draft.updatedAt) || 0,
+          createdAt: Number(draft.createdAt) || Number(draft.updatedAt) || 0,
+          size: typeof draft.size === "number" ? draft.size : new Blob([draft.content]).size,
         }));
     }
   } catch {
@@ -112,6 +116,8 @@ function loadDrafts() {
       name: "Untitled",
       content: localStorage.getItem("markdown-previewer-content") ?? starter,
       updatedAt: Date.now(),
+      createdAt: Date.now(),
+      size: new Blob([localStorage.getItem("markdown-previewer-content") ?? starter]).size,
     });
   }
 
@@ -119,6 +125,48 @@ function loadDrafts() {
   activeDraftId = drafts.some((draft) => draft.id === storedActiveId)
     ? storedActiveId
     : drafts[0].id;
+}
+
+async function migrateLegacyDrafts(legacyDrafts = drafts) {
+  if (localStorage.getItem("markdown-previewer-drafts-migrated-v1") === "true") return false;
+  if (!legacyDrafts.length) return false;
+
+  await Promise.all(legacyDrafts.map((draft) => putDraftRecord(draft)));
+  for (const legacy of legacyDrafts) {
+    if (!drafts.some((draft) => draft.id === legacy.id)) drafts.push(legacy);
+  }
+  activeDraftId = legacyDrafts[0].id;
+  localStorage.setItem(activeDraftKey, activeDraftId);
+  localStorage.setItem("markdown-previewer-drafts-migrated-v1", "true");
+  return true;
+}
+
+async function loadDraftRecords() {
+  try {
+    const records = await listDraftRecords();
+    if (records.length) {
+      drafts = records
+        .filter((draft) => draft && typeof draft.id === "string" && typeof draft.content === "string")
+        .map((draft) => ({
+          id: draft.id,
+          name: typeof draft.name === "string" && draft.name.trim() ? draft.name.trim().slice(0, 80) : "Untitled",
+          content: draft.content,
+          updatedAt: Number(draft.updatedAt) || 0,
+          createdAt: Number(draft.createdAt) || Number(draft.updatedAt) || 0,
+          size: typeof draft.size === "number" ? draft.size : new Blob([draft.content]).size,
+        }))
+        .sort((left, right) => (right.updatedAt || 0) - (left.updatedAt || 0));
+      const storedActiveId = localStorage.getItem(activeDraftKey);
+      activeDraftId = drafts.some((draft) => draft.id === storedActiveId)
+        ? storedActiveId
+        : drafts[0].id;
+      return true;
+    }
+  } catch (error) {
+    storageWarning = "Document storage unavailable";
+    console.error("Could not read IndexedDB drafts.", error);
+  }
+  return false;
 }
 
 function persistDrafts() {
@@ -148,9 +196,16 @@ function saveActiveDraft({ touch = false } = {}) {
   draft.content = markdownInput.value;
   draft.name = draftName.value.trim().slice(0, 80) || "Untitled";
   if (touch) draft.updatedAt = Date.now();
+  draft.createdAt = draft.createdAt || draft.updatedAt;
+  draft.size = new Blob([draft.content]).size;
   draftName.value = draft.name;
   localStorage.setItem("markdown-previewer-content", markdownInput.value);
   persistDrafts();
+  putDraftRecord(draft).catch((error) => {
+    storageWarning = "Draft could not be saved";
+    draftStatus.textContent = storageWarning;
+    console.error("Could not save draft to IndexedDB.", error);
+  });
   renderDraftPicker();
 }
 
@@ -182,6 +237,8 @@ function createNewDraft() {
     name: `Draft ${drafts.length + 1}`,
     content: "",
     updatedAt: Date.now(),
+    createdAt: Date.now(),
+    size: 0,
   };
   drafts.push(draft);
   activeDraftId = draft.id;
@@ -199,6 +256,66 @@ function renameActiveDraft() {
   saveActiveDraft();
   renderDraftPicker();
   showToast("Draft renamed");
+}
+
+async function duplicateActiveDraft() {
+  const source = activeDraft();
+  if (!source) return;
+  saveActiveDraft();
+  const duplicate = {
+    id: createDraftId(),
+    name: `${source.name || "Untitled"} Copy`,
+    content: markdownInput.value,
+    updatedAt: Date.now(),
+    createdAt: Date.now(),
+    size: new Blob([markdownInput.value]).size,
+  };
+  drafts.push(duplicate);
+  activeDraftId = duplicate.id;
+  markdownInput.value = duplicate.content;
+  draftName.value = duplicate.name;
+  dirty = false;
+  exportedBaseline = duplicate.content;
+  try {
+    await putDraftRecord(duplicate);
+    persistDrafts();
+    renderDraftPicker();
+    updatePreview();
+    showToast("Draft duplicated");
+  } catch (error) {
+    drafts = drafts.filter((draft) => draft.id !== duplicate.id);
+    activeDraftId = source.id;
+    draftStatus.textContent = "Draft could not be duplicated";
+    console.error("Could not duplicate draft.", error);
+  }
+}
+
+async function deleteActiveDraft() {
+  if (drafts.length <= 1) {
+    showToast("Keep at least one draft");
+    return;
+  }
+  const current = activeDraft();
+  if (!current) return;
+  if (!window.confirm(`Delete "${current.name}"?`)) return;
+
+  try {
+    await deleteDraftRecord(current.id);
+    drafts = drafts.filter((draft) => draft.id !== current.id);
+    activeDraftId = drafts[0].id;
+    const replacement = activeDraft();
+    markdownInput.value = replacement.content;
+    draftName.value = replacement.name;
+    dirty = false;
+    exportedBaseline = replacement.content;
+    persistDrafts();
+    renderDraftPicker();
+    updatePreview();
+    showToast("Draft deleted");
+  } catch (error) {
+    draftStatus.textContent = "Draft could not be deleted";
+    console.error("Could not delete draft.", error);
+  }
 }
 
 let previewUpdateTimer = null;
@@ -681,9 +798,22 @@ applyPaneRatio();
 
 loadDrafts();
 renderDraftPicker();
-const initialDraft = activeDraft();
-markdownInput.value = initialDraft?.content ?? starter;
-exportedBaseline = markdownInput.value;
+async function initializeDraftStorage() {
+  const legacyDrafts = drafts.map((draft) => ({ ...draft }));
+  await loadDraftRecords();
+  try {
+    await migrateLegacyDrafts(legacyDrafts);
+  } catch (error) {
+    storageWarning = "Could not migrate browser drafts";
+    console.error("Could not migrate legacy drafts.", error);
+  }
+  const initialDraft = activeDraft();
+  markdownInput.value = initialDraft?.content ?? starter;
+  exportedBaseline = markdownInput.value;
+  renderDraftPicker();
+  updatePreviewImmediate();
+}
+initializeDraftStorage();
 markdownInput.addEventListener("input", () => {
   dirty = markdownInput.value !== exportedBaseline;
   draftStatus.textContent = dirty ? "Unsaved file changes" : "Saved locally";
@@ -783,6 +913,8 @@ draftName.addEventListener("keydown", (event) => {
   }
 });
 newDraft.addEventListener("click", createNewDraft);
+document.querySelector("#duplicateDraft").addEventListener("click", duplicateActiveDraft);
+document.querySelector("#deleteDraft").addEventListener("click", deleteActiveDraft);
 
 window.addEventListener("beforeunload", (event) => {
   if (!dirty) return;

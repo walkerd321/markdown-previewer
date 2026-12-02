@@ -26,6 +26,8 @@ Try the [live Markdown Previewer](https://walkerd321.github.io/markdown-previewe
 - Confirm before an import replaces the current draft or Clear removes it
 - Automatically save the current draft in this browser and show its save status
 - Manage multiple named drafts and rename the active document
+- Store drafts in IndexedDB with automatic migration from browser-local legacy storage
+- Duplicate or delete named drafts with confirmation
 - Warn before replacing or clearing content and before closing with unsaved file changes
 - Download the Markdown source with **Save .md** or `Ctrl+S` / `⌘+S`
 - Copy rendered HTML or download it as a standalone HTML file
