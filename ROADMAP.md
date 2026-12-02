@@ -61,7 +61,7 @@ The remaining work should:
 
 **Delivered in v2.10.0:** toggleable Markdown source highlighting, with plain-text editing retained for large documents.
 
-**Delivered in v2.11.0:** recognized code-fence languages are highlighted in the live preview; unknown languages remain plain text. Medium-sized editor buffers are highlighted in a worker; documents above the safety threshold use readable plain text. Preview headings can collapse their nested section without modifying the source or exports.
+**Targeted for v2.11.0:** recognized code-fence languages are highlighted in the live preview; unknown languages remain plain text. Medium-sized editor buffers are highlighted in a worker; documents above the safety threshold use readable plain text. Preview headings can collapse their nested section without modifying the source or exports.
 
 - Add replace across all named drafts.
 - Add regular-expression search once it can run without blocking the editor.
