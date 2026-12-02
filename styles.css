@@ -368,11 +368,11 @@ textarea {
 
 .editor-pane {
   position: relative;
-  grid-template-rows: 46px minmax(0, 1fr);
+  grid-template-rows: 46px 38px minmax(0, 1fr);
 }
 
 .editor-pane:has(.find-replace-panel:not([hidden])) {
-  grid-template-rows: 46px auto minmax(0, 1fr);
+  grid-template-rows: 46px 38px auto minmax(0, 1fr);
 }
 
 .find-replace-panel[hidden] {
@@ -381,13 +381,48 @@ textarea {
 
 .find-replace-panel {
   display: grid;
-  grid-template-columns: auto minmax(100px, 1fr) auto minmax(100px, 1fr) auto auto auto auto auto;
+  grid-template-columns: auto minmax(100px, 1fr) auto minmax(100px, 1fr) repeat(6, auto);
   align-items: center;
   gap: 6px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--line);
   background: var(--soft);
   font-size: 12px;
+}
+
+.all-draft-results {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 4px;
+  max-height: 180px;
+  overflow: auto;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.all-draft-result {
+  overflow: hidden;
+  border: 0;
+  border-radius: 5px;
+  padding: 6px 8px;
+  color: var(--ink);
+  background: var(--surface);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.all-draft-result:hover,
+.all-draft-result:focus-visible {
+  background: var(--line);
+}
+
+.all-draft-empty {
+  padding: 5px 2px;
+  color: var(--muted);
 }
 
 .find-replace-panel input {
@@ -459,6 +494,36 @@ textarea {
   gap: 8px;
 }
 
+.format-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--soft);
+}
+
+.editor-content {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  background: var(--editor);
+}
+
+.line-numbers {
+  overflow: hidden;
+  border-right: 1px solid var(--line);
+  padding: 24px 7px 24px 0;
+  color: var(--muted);
+  background: var(--soft);
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 14px;
+  line-height: 1.72;
+  text-align: right;
+  user-select: none;
+  white-space: pre;
+}
+
 .shortcut-help {
   color: var(--muted);
   font-size: 10px;
@@ -466,6 +531,40 @@ textarea {
   letter-spacing: 0;
   text-transform: none;
   white-space: nowrap;
+}
+
+.shortcut-dialog {
+  width: min(420px, calc(100vw - 32px));
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px;
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 24px 70px rgb(23 32 51 / 25%);
+}
+
+.shortcut-dialog::backdrop {
+  background: rgb(23 32 51 / 45%);
+}
+
+.shortcut-dialog h2 {
+  margin-top: 0;
+}
+
+.shortcut-dialog dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px 12px;
+}
+
+.shortcut-dialog dt,
+.shortcut-dialog dd {
+  margin: 0;
+}
+
+.shortcut-dialog dd {
+  color: var(--muted);
+  text-align: right;
 }
 
 .drop-hint {
