@@ -257,6 +257,39 @@ test("highlights the current Markdown source line", async ({ page }) => {
   expect(top).toBeGreaterThan(60);
 });
 
+test("highlights Markdown in the editor without changing its source", async ({ page }) => {
+  const markdown = "# Guide\n\n**Bold** and *italic*";
+  const editor = page.getByRole("textbox", { name: "Markdown input" });
+  await editor.fill(markdown);
+
+  await expect(editor).toHaveClass(/syntax-highlighted/);
+  await expect(page.locator("#editorHighlight .hljs-section")).toContainText("# Guide");
+  await expect(page.locator("#editorHighlight .hljs-strong")).toContainText("**Bold**");
+  await expect(page.locator("#editorHighlight")).toHaveText(markdown);
+  await expect(editor).toHaveValue(markdown);
+
+  const toggle = page.getByRole("button", { name: "Toggle syntax highlighting" });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(editor).not.toHaveClass(/syntax-highlighted/);
+  await expect(page.locator("#editorHighlight")).toBeHidden();
+  await expect(editor).toHaveValue(markdown);
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Toggle syntax highlighting" })).toHaveAttribute("aria-pressed", "false");
+  await expect(editor).not.toHaveClass(/syntax-highlighted/);
+});
+
+test("pauses editor syntax highlighting for large documents", async ({ page }) => {
+  const editor = page.getByRole("textbox", { name: "Markdown input" });
+  await editor.fill("x".repeat(100_001));
+
+  await expect(editor).not.toHaveClass(/syntax-highlighted/);
+  await expect(page.locator("#editorHighlight")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Toggle syntax highlighting" }))
+    .toHaveAttribute("title", /pauses above 100,000 characters/i);
+});
+
 test("embeds a pasted image as a local Markdown data URL", async ({ page }) => {
   await page.getByRole("textbox", { name: "Markdown input" }).evaluate((input) => {
     input.focus();

@@ -1,4 +1,4 @@
-const CACHE_NAME = "markdown-previewer-v2.9.0";
+const CACHE_NAME = "markdown-previewer-v2.10.0";
 const APP_ASSETS = [
   "./",
   "./index.html",
@@ -13,6 +13,7 @@ const APP_ASSETS = [
   "./version.json",
   "./vendor/marked.umd.js",
   "./vendor/purify.min.js",
+  "./vendor/highlight.min.js",
 ];
 
 self.addEventListener("install", (event) => {

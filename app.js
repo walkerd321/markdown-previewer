@@ -29,6 +29,9 @@ const caseSensitiveSearch = document.querySelector("#caseSensitiveSearch");
 const wholeWordSearch = document.querySelector("#wholeWordSearch");
 const lineNumbers = document.querySelector("#lineNumbers");
 const activeLineHighlight = document.querySelector("#activeLineHighlight");
+const editorHighlight = document.querySelector("#editorHighlight");
+const editorHighlightCode = editorHighlight.querySelector("code");
+const syntaxHighlightButton = document.querySelector("#syntaxHighlightButton");
 const shortcutDialog = document.querySelector("#shortcutDialog");
 const outlineToggle = document.querySelector("#outlineToggle");
 const outlinePanel = document.querySelector("#outlinePanel");
@@ -299,6 +302,31 @@ async function deleteActiveDraft() {
 let previewUpdateTimer = null;
 let previewUpdateFrame = null;
 let renderedLineCount = 0;
+const MAX_HIGHLIGHT_CHARS = 100_000;
+let syntaxHighlightEnabled = localStorage.getItem("markdown-previewer-syntax-highlight") !== "false";
+
+function renderEditorHighlight() {
+  const tooLarge = markdownInput.value.length > MAX_HIGHLIGHT_CHARS;
+  syntaxHighlightButton.setAttribute("aria-pressed", String(syntaxHighlightEnabled));
+  syntaxHighlightButton.title = tooLarge && syntaxHighlightEnabled
+    ? `Syntax highlighting pauses above ${MAX_HIGHLIGHT_CHARS.toLocaleString()} characters.`
+    : "Toggle Markdown syntax highlighting";
+
+  if (!syntaxHighlightEnabled || tooLarge) {
+    editorHighlight.hidden = true;
+    markdownInput.classList.remove("syntax-highlighted");
+    return;
+  }
+
+  editorHighlightCode.innerHTML = globalThis.hljs.highlight(markdownInput.value, {
+    language: "markdown",
+    ignoreIllegals: true,
+  }).value;
+  editorHighlight.hidden = false;
+  markdownInput.classList.add("syntax-highlighted");
+  editorHighlight.scrollTop = markdownInput.scrollTop;
+  editorHighlight.scrollLeft = markdownInput.scrollLeft;
+}
 
 function updateLineNumbers() {
   const count = Math.max(1, markdownInput.value.split(/\r\n|\n|\r/).length);
@@ -312,6 +340,8 @@ function updateLineNumbers() {
   const top = 24 + currentLine * lineHeight - markdownInput.scrollTop;
   activeLineHighlight.style.top = `${top}px`;
   activeLineHighlight.style.visibility = top + lineHeight > 24 && top < markdownInput.clientHeight ? "visible" : "hidden";
+  editorHighlight.scrollTop = markdownInput.scrollTop;
+  editorHighlight.scrollLeft = markdownInput.scrollLeft;
 }
 
 function updatePreview() {
@@ -322,6 +352,7 @@ function updatePreview() {
   saveActiveDraft({ touch: true });
   draftStatus.textContent = dirty ? "Unsaved file changes" : "Saved locally";
   updateLineNumbers();
+  renderEditorHighlight();
   previewUpdateTimer = setTimeout(() => {
     previewUpdateFrame = requestAnimationFrame(() => {
       preview.innerHTML = renderMarkdown(markdownInput.value, globalThis.marked, globalThis.DOMPurify, { sourceMetadata: true });
@@ -368,6 +399,7 @@ function updatePreviewImmediate() {
   const words = markdownInput.value.trim().match(/\S+/g)?.length || 0;
   wordCount.textContent = `${words} ${words === 1 ? "word" : "words"}`;
   updateLineNumbers();
+  renderEditorHighlight();
   draftStatus.textContent = dirty ? "Unsaved file changes" : "Saved locally";
   if (!qualityPanel.hidden) renderQualityResults();
   if (!outlinePanel.hidden) renderOutline();
@@ -692,6 +724,11 @@ document.querySelector("#headingButton").addEventListener("click", () => prefixS
 document.querySelector("#listButton").addEventListener("click", () => prefixSelectedLines("- "));
 document.querySelector("#linkButton").addEventListener("click", insertLink);
 document.querySelector("#shortcutButton").addEventListener("click", () => shortcutDialog.showModal());
+syntaxHighlightButton.addEventListener("click", () => {
+  syntaxHighlightEnabled = !syntaxHighlightEnabled;
+  localStorage.setItem("markdown-previewer-syntax-highlight", String(syntaxHighlightEnabled));
+  renderEditorHighlight();
+});
 
 function downloadFile(filename, contents, type) {
   const blob = new Blob([contents], { type });
