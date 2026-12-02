@@ -20,6 +20,7 @@ Try the [live Markdown Previewer](https://walkerd321.github.io/markdown-previewe
 - Optionally highlight Markdown syntax while editing, with plain-text fallback for documents over 100,000 characters
 - Process medium-sized editor highlights in a local worker to keep typing responsive
 - Colorize recognized fenced-code languages in the live preview
+- Collapse or expand heading sections in the preview without changing Markdown or exported HTML
 - Third-party license notices are included with the bundled assets in `vendor/`
 - Show Markdown source line numbers while editing
 - Add bold, italic, heading, list, and link markup from a formatting toolbar

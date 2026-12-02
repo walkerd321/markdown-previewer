@@ -483,6 +483,32 @@ test("shows a clickable document outline", async ({ page }) => {
   expect(selectedText).toBe("## Details");
 });
 
+test("folds preview sections without changing Markdown source", async ({ page }) => {
+  const source = "# Overview\n\nIntro\n\n## Details\n\nBody\n\n### Example\n\nNested body\n\n# Appendix\n\nLast section";
+  const editor = page.getByRole("textbox", { name: "Markdown input" });
+  await editor.fill(source);
+
+  const detailsToggle = page.locator("#preview h2 .section-fold");
+  const detailsContent = page.locator("#preview h2").locator("xpath=..").locator(".preview-section-content").first();
+  await expect(detailsToggle).toBeVisible();
+  await detailsToggle.click();
+  await expect(detailsToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(detailsContent).toBeHidden();
+  await expect(page.locator("#preview h3")).toBeHidden();
+  await expect(page.locator("#preview h1").nth(1)).toBeVisible();
+  await expect(editor).toHaveValue(source);
+
+  await page.emulateMedia({ media: "print" });
+  await expect(detailsContent).toHaveCSS("display", "block");
+  await page.emulateMedia({ media: null });
+  await expect(detailsContent).toBeHidden();
+
+  await detailsToggle.click();
+  await expect(detailsToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#preview h3")).toBeVisible();
+  await expect(editor).toHaveValue(source);
+});
+
 test("reports Markdown quality issues and jumps to their source", async ({ page }) => {
   const markdown = [
     "# Guide",

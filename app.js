@@ -412,6 +412,7 @@ function updatePreview() {
         highlightCodeBlocks: markdownInput.value.length <= MAX_HIGHLIGHT_CHARS,
       });
       addCodeCopyButtons();
+      addCollapsibleSections();
       const words = markdownInput.value.trim().match(/\S+/g)?.length || 0;
       wordCount.textContent = `${words} ${words === 1 ? "word" : "words"}`;
       localStorage.setItem("markdown-previewer-content", markdownInput.value);
@@ -446,6 +447,49 @@ function addCodeCopyButtons() {
   }
 }
 
+function addCollapsibleSections() {
+  const contents = document.createDocumentFragment();
+  const sections = [];
+
+  for (const node of [...preview.childNodes]) {
+    const heading = node.nodeType === Node.ELEMENT_NODE && /^H[1-6]$/.test(node.tagName)
+      ? node
+      : null;
+    if (!heading) {
+      (sections.at(-1)?.content || contents).append(node);
+      continue;
+    }
+
+    const level = Number(heading.tagName.slice(1));
+    while (sections.length && sections.at(-1).level >= level) sections.pop();
+
+    const section = document.createElement("section");
+    section.className = "preview-section";
+    section.dataset.headingLevel = String(level);
+    const content = document.createElement("div");
+    content.className = "preview-section-content";
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "section-fold";
+    toggle.setAttribute("aria-label", "Collapse section");
+    toggle.setAttribute("aria-expanded", "true");
+    toggle.setAttribute("aria-controls", `preview-section-${sections.length}-${heading.dataset.sourceLine || level}`);
+    content.id = toggle.getAttribute("aria-controls");
+    toggle.addEventListener("click", () => {
+      const expanded = toggle.getAttribute("aria-expanded") === "true";
+      toggle.setAttribute("aria-expanded", String(!expanded));
+      toggle.setAttribute("aria-label", expanded ? "Expand section" : "Collapse section");
+      content.hidden = expanded;
+    });
+    heading.append(toggle);
+    section.append(heading, content);
+    (sections.at(-1)?.content || contents).append(section);
+    sections.push({ level, content });
+  }
+
+  preview.replaceChildren(contents);
+}
+
 function updatePreviewImmediate() {
   if (previewUpdateTimer) clearTimeout(previewUpdateTimer);
   if (previewUpdateFrame) cancelAnimationFrame(previewUpdateFrame);
@@ -454,6 +498,7 @@ function updatePreviewImmediate() {
     highlightCodeBlocks: markdownInput.value.length <= MAX_HIGHLIGHT_CHARS,
   });
   addCodeCopyButtons();
+  addCollapsibleSections();
   const words = markdownInput.value.trim().match(/\S+/g)?.length || 0;
   wordCount.textContent = `${words} ${words === 1 ? "word" : "words"}`;
   updateLineNumbers();
@@ -902,16 +947,19 @@ let scrollingFromPreview = false;
 function getPreviewSourceBlocks() {
   const previewBounds = preview.getBoundingClientRect();
   const paddingTop = Number.parseFloat(getComputedStyle(preview).paddingTop) || 0;
-  return [...preview.querySelectorAll("[data-source-line]")].map((element) => {
-    const bounds = element.getBoundingClientRect();
-    return {
-      element,
-      startLine: Number(element.dataset.sourceLine),
-      endLine: Number(element.dataset.sourceEndLine),
-      top: bounds.top - previewBounds.top + preview.scrollTop - paddingTop,
-      height: Math.max(bounds.height, 1),
-    };
-  }).filter((block) => Number.isFinite(block.startLine) && Number.isFinite(block.endLine));
+  return [...preview.querySelectorAll("[data-source-line]")]
+    .filter((element) => element.getClientRects().length > 0)
+    .map((element) => {
+      const bounds = element.getBoundingClientRect();
+      return {
+        element,
+        startLine: Number(element.dataset.sourceLine),
+        endLine: Number(element.dataset.sourceEndLine),
+        top: bounds.top - previewBounds.top + preview.scrollTop - paddingTop,
+        height: Math.max(bounds.height, 1),
+      };
+    })
+    .filter((block) => Number.isFinite(block.startLine) && Number.isFinite(block.endLine));
 }
 
 function scrollPreviewToSourceLine(line) {

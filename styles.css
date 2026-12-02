@@ -730,6 +730,53 @@ textarea {
   margin-top: 0;
 }
 
+.preview-section {
+  display: block;
+}
+
+.preview-section-content[hidden] {
+  display: none;
+}
+
+.preview > .preview-section:first-child > h1,
+.preview > .preview-section:first-child > h2,
+.preview > .preview-section:first-child > h3,
+.preview > .preview-section:first-child > h4,
+.preview > .preview-section:first-child > h5,
+.preview > .preview-section:first-child > h6 {
+  margin-top: 0;
+}
+
+.section-fold {
+  width: 22px;
+  height: 22px;
+  margin-left: 6px;
+  border: 0;
+  border-radius: 4px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.65em;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.section-fold::before {
+  content: "\2212";
+}
+
+.section-fold[aria-expanded="false"]::before {
+  content: "+";
+}
+
+.section-fold:hover,
+.section-fold:focus-visible {
+  color: var(--blue);
+  background: var(--soft);
+}
+
 .preview h1,
 .preview h2,
 .preview h3,
@@ -926,8 +973,13 @@ textarea {
   .divider,
   .quality-panel,
   .outline-panel,
+  .section-fold,
   .toast {
     display: none !important;
+  }
+
+  .preview-section-content[hidden] {
+    display: block !important;
   }
 
   .app,

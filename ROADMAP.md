@@ -34,7 +34,7 @@ The remaining work should:
 
 **Priority: high**
 
-**Release status: in progress; v2.7.0 added cross-draft search, line numbers, formatting controls, and shortcut help. v2.8.0 added case-sensitive and whole-word search. v2.9.0 added source-aware scrolling and active-line highlighting. v2.10.0 added toggleable Markdown syntax highlighting. v2.11.0 adds language-aware code-fence highlighting and background highlighting for medium-sized editor buffers.**
+**Release status: in progress; v2.7.0 added cross-draft search, line numbers, formatting controls, and shortcut help. v2.8.0 added case-sensitive and whole-word search. v2.9.0 added source-aware scrolling and active-line highlighting. v2.10.0 added toggleable Markdown syntax highlighting. v2.11.0 adds language-aware code-fence highlighting, background highlighting for medium-sized editor buffers, and collapsible preview sections.**
 
 - Add a document picker for recent drafts and explicit open/save actions.
 - Store named drafts in IndexedDB instead of relying only on localStorage.
@@ -61,7 +61,7 @@ The remaining work should:
 
 **Delivered in v2.10.0:** toggleable Markdown source highlighting, with plain-text editing retained for large documents.
 
-**Delivered in v2.11.0:** recognized code-fence languages are highlighted in the live preview; unknown languages remain plain text. Medium-sized editor buffers are highlighted in a worker; documents above the safety threshold use readable plain text.
+**Delivered in v2.11.0:** recognized code-fence languages are highlighted in the live preview; unknown languages remain plain text. Medium-sized editor buffers are highlighted in a worker; documents above the safety threshold use readable plain text. Preview headings can collapse their nested section without modifying the source or exports.
 
 - Add replace across all named drafts.
 - Add regular-expression search once it can run without blocking the editor.
@@ -222,6 +222,7 @@ The remaining work should:
 
 - Language-aware code-fence highlighting
 - Worker-based highlighting of medium-sized Markdown source
+- Collapsible preview sections
 
 ### v2.12.0: editing performance
 
