@@ -30,7 +30,7 @@ The remaining work should:
 
 ## Phase 1: document reliability
 
-**Release status: completing v2.6.0**
+**Release status: completed in v2.6.0; startup recovery fix in v2.6.1**
 
 **Priority: high**
 

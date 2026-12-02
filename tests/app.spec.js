@@ -26,6 +26,36 @@ test("exposes a print action for the rendered preview", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Print" })).toBeVisible();
 });
 
+test("renders the starter document and keeps import/save available when IndexedDB stalls", async ({ browser }) => {
+  const context = await browser.newContext({ acceptDownloads: true });
+  await context.addInitScript(() => {
+    Object.defineProperty(window, "indexedDB", {
+      configurable: true,
+      value: { open: () => ({}) },
+    });
+  });
+  const isolatedPage = await context.newPage();
+  await isolatedPage.goto("/");
+
+  const editor = isolatedPage.getByRole("textbox", { name: "Markdown input" });
+  await expect(editor).toHaveValue(/^# Welcome to Markdown/);
+  await expect(isolatedPage.locator("#preview h1")).toHaveText("Welcome to Markdown");
+
+  isolatedPage.once("dialog", (dialog) => dialog.accept());
+  await isolatedPage.locator("#markdownFile").setInputFiles({
+    name: "imported.md",
+    mimeType: "text/markdown",
+    buffer: Buffer.from("# Imported document"),
+  });
+  await expect(editor).toHaveValue("# Imported document");
+
+  const downloadPromise = isolatedPage.waitForEvent("download");
+  await isolatedPage.getByRole("button", { name: "Save .md" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("markdown-export.md");
+  await context.close();
+});
+
 test("defaults to System and follows operating system appearance changes", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.reload();
