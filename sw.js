@@ -1,4 +1,4 @@
-const CACHE_NAME = "markdown-previewer-v2.5.0";
+const CACHE_NAME = "markdown-previewer-v2.6.0";
 const APP_ASSETS = [
   "./",
   "./index.html",
@@ -7,6 +7,7 @@ const APP_ASSETS = [
   "./renderer.js",
   "./quality.js",
   "./markdown-headings.js",
+  "./drafts-store.js",
   "./manifest.webmanifest",
   "./favicon.svg",
   "./version.json",

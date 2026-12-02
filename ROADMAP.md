@@ -30,6 +30,8 @@ The remaining work should:
 
 ## Phase 1: document reliability
 
+**Release status: completing v2.6.0**
+
 **Priority: high**
 
 - Add a document picker for recent drafts and explicit open/save actions.
