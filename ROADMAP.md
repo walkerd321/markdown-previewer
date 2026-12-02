@@ -34,7 +34,7 @@ The remaining work should:
 
 **Priority: high**
 
-**Release status: in progress; v2.7.0 adds cross-draft search, line numbers, formatting controls, and shortcut help**
+**Release status: in progress; v2.7.0 added cross-draft search, line numbers, formatting controls, and shortcut help. v2.8.0 adds case-sensitive and whole-word search.**
 
 - Add a document picker for recent drafts and explicit open/save actions.
 - Store named drafts in IndexedDB instead of relying only on localStorage.
@@ -58,13 +58,13 @@ The remaining work should:
 **Priority: high**
 
 - Add find/replace across all named drafts.
-- Add case-sensitive, whole-word, and regular-expression search options.
-- Add undo/redo-aware formatting actions and toolbar formatting controls.
+- Add regular-expression search once it can run without blocking the editor.
+- Add undo/redo-aware formatting actions.
 - Add syntax highlighting in the editor.
 - Add optional line numbers and active-line highlighting.
 - Implement accurate synchronized scrolling for headings and block structure.
 - Add foldable sections and a mobile-friendly outline.
-- Add keyboard shortcut customization and a shortcut reference dialog.
+- Add keyboard shortcut customization.
 - Add focus, selection, and cursor-position status.
 - Debounce rendering further and use worker-based parsing for very large documents.
 - Prevent UI locks and memory spikes for large imports.
@@ -195,19 +195,30 @@ The remaining work should:
 
 ### v2.7.0: editing power
 
-- Syntax highlighting
-- Line numbers and active line
 - Search across drafts
-- Improved synchronized scrolling
+- Line numbers
+- Formatting toolbar and shortcut reference
 
-### v2.8.0: publishing
+### v2.8.0: search refinements
+
+- Case-sensitive and whole-word search
+- Match-aware replace-all
+
+### v2.9.0: editing performance
+
+- Syntax highlighting and active-line highlighting
+- Improved synchronized scrolling
+- Worker-based parsing and large-document protections
+- Foldable sections and mobile outline
+
+### v2.10.0: publishing
 
 - Mermaid and task lists
 - Front matter
 - Enhanced HTML/PDF export
 - Image file workflow
 
-### v2.9.0: accessibility
+### v2.11.0: accessibility
 
 - Keyboard and screen-reader audit
 - Reduced motion

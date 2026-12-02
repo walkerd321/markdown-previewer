@@ -273,6 +273,23 @@ test("finds, replaces, and navigates document text", async ({ page }) => {
   await expect(editor).toHaveValue("Omega beta\nOmega gamma");
 });
 
+test("supports case-sensitive and whole-word search and replacement", async ({ page }) => {
+  const editor = page.getByRole("textbox", { name: "Markdown input" });
+  await editor.fill("Alpha alpha alphabet");
+  await page.getByRole("button", { name: "Find" }).click();
+  await page.getByRole("searchbox", { name: "Find" }).fill("alpha");
+  await expect(page.locator("#findStatus")).toHaveText("3 matches");
+
+  await page.getByLabel("Case").check();
+  await expect(page.locator("#findStatus")).toHaveText("2 matches");
+  await page.getByLabel("Whole word").check();
+  await expect(page.locator("#findStatus")).toHaveText("1 match");
+
+  await page.getByRole("textbox", { name: "Replace" }).fill("Omega");
+  await page.getByRole("button", { name: "All", exact: true }).click();
+  await expect(editor).toHaveValue("Alpha Omega alphabet");
+});
+
 test("shows line numbers matching the Markdown source lines", async ({ page }) => {
   await page.getByRole("textbox", { name: "Markdown input" }).fill("# One\nTwo\n\nFour");
   await expect(page.locator("#lineNumbers")).toHaveText("1\n2\n3\n4");

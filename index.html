@@ -18,7 +18,7 @@
     </script>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="stylesheet" href="styles.css?v=2.7.0" />
+    <link rel="stylesheet" href="styles.css?v=2.8.0" />
   </head>
   <body>
     <main class="app">
@@ -26,7 +26,7 @@
         <div class="brand">
           <span class="brand-mark" aria-hidden="true">M↓</span>
           <span class="brand-name">Markdown Previewer</span>
-          <span id="appVersion" class="app-version" aria-label="Version 2.7.0">v2.7.0</span>
+          <span id="appVersion" class="app-version" aria-label="Version 2.8.0">v2.8.0</span>
         </div>
         <div class="document-controls" aria-label="Draft management">
           <label class="sr-only" for="draftSelect">Draft</label>
@@ -86,6 +86,8 @@
             <button id="replaceOne" class="text-button" type="button">Replace</button>
             <button id="replaceAll" class="text-button" type="button">All</button>
             <button id="searchAllDrafts" class="text-button" type="button" aria-expanded="false">All drafts</button>
+            <label class="search-option"><input id="caseSensitiveSearch" type="checkbox" />Case</label>
+            <label class="search-option"><input id="wholeWordSearch" type="checkbox" />Whole word</label>
             <span id="findStatus" class="meta" aria-live="polite"></span>
             <div id="allDraftResults" class="all-draft-results" hidden></div>
           </section>
@@ -161,6 +163,6 @@
     </main>
     <script src="vendor/marked.umd.js"></script>
     <script src="vendor/purify.min.js"></script>
-    <script type="module" src="app.js?v=2.7.0"></script>
+    <script type="module" src="app.js?v=2.8.0"></script>
   </body>
 </html>

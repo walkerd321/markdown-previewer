@@ -381,13 +381,25 @@ textarea {
 
 .find-replace-panel {
   display: grid;
-  grid-template-columns: auto minmax(100px, 1fr) auto minmax(100px, 1fr) repeat(6, auto);
+  grid-template-columns: auto minmax(70px, 1fr) auto minmax(70px, 1fr) repeat(3, auto);
   align-items: center;
   gap: 6px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--line);
   background: var(--soft);
   font-size: 12px;
+}
+
+.search-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.search-option input {
+  accent-color: var(--blue);
 }
 
 .all-draft-results {

@@ -25,6 +25,8 @@ const replaceInput = document.querySelector("#replaceInput");
 const findStatus = document.querySelector("#findStatus");
 const searchAllDraftsButton = document.querySelector("#searchAllDrafts");
 const allDraftResults = document.querySelector("#allDraftResults");
+const caseSensitiveSearch = document.querySelector("#caseSensitiveSearch");
+const wholeWordSearch = document.querySelector("#wholeWordSearch");
 const lineNumbers = document.querySelector("#lineNumbers");
 const shortcutDialog = document.querySelector("#shortcutDialog");
 const outlineToggle = document.querySelector("#outlineToggle");
@@ -469,16 +471,29 @@ outlineToggle.addEventListener("click", () => {
   if (!isOpen) renderOutline();
 });
 
-function findMatches(query) {
+function isWordCharacter(text, index) {
+  if (index < 0 || index >= text.length) return false;
+  const codePoint = text.codePointAt(index);
+  return /[\p{L}\p{N}_]/u.test(String.fromCodePoint(codePoint));
+}
+
+function findMatches(query, text = markdownInput.value) {
   if (!query) return [];
-  const text = markdownInput.value;
+  const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const expression = new RegExp(escapedQuery, caseSensitiveSearch.checked ? "gu" : "giu");
   const matches = [];
-  let start = 0;
-  while (start <= text.length) {
-    const index = text.toLowerCase().indexOf(query.toLowerCase(), start);
-    if (index === -1) break;
-    matches.push({ start: index, end: index + query.length });
-    start = index + Math.max(query.length, 1);
+  let match;
+  while ((match = expression.exec(text)) !== null) {
+    const start = match.index;
+    const end = start + match[0].length;
+    const previousIndex = start > 1
+      && /[\uDC00-\uDFFF]/.test(text[start - 1])
+      && /[\uD800-\uDBFF]/.test(text[start - 2])
+      ? start - 2
+      : start - 1;
+    const wholeWord = !wholeWordSearch.checked
+      || (!isWordCharacter(text, previousIndex) && !isWordCharacter(text, end));
+    if (wholeWord) matches.push({ start, end });
   }
   return matches;
 }
@@ -560,8 +575,9 @@ document.querySelector("#replaceAll").addEventListener("click", () => {
   const matches = findMatches(query);
   if (!matches.length) return;
   let text = markdownInput.value;
-  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  text = text.replace(new RegExp(escaped, "gi"), () => replaceInput.value);
+  for (const match of matches.reverse()) {
+    text = `${text.slice(0, match.start)}${replaceInput.value}${text.slice(match.end)}`;
+  }
   markdownInput.value = text;
   dirty = true;
   updatePreview();
@@ -582,21 +598,17 @@ function renderAllDraftResults() {
   }
 
   saveActiveDraft();
-  const normalizedQuery = query.toLowerCase();
   const results = [];
   for (const draft of drafts) {
     const content = draft.content;
-    const normalizedContent = content.toLowerCase();
-    let offset = 0;
-    while (results.length < 200) {
-      const start = normalizedContent.indexOf(normalizedQuery, offset);
-      if (start === -1) break;
+    for (const match of findMatches(query, content)) {
+      if (results.length >= 200) break;
+      const start = match.start;
       const lineStart = content.lastIndexOf("\n", start - 1) + 1;
       const lineEnd = content.indexOf("\n", start);
       const snippet = content.slice(lineStart, lineEnd === -1 ? content.length : lineEnd).trim();
       const line = content.slice(0, start).split("\n").length;
       results.push({ draftId: draft.id, draftName: draft.name, start, line, snippet });
-      offset = start + Math.max(query.length, 1);
     }
     if (results.length >= 200) break;
   }
@@ -644,6 +656,13 @@ searchAllDraftsButton.addEventListener("click", () => {
 findInput.addEventListener("input", () => {
   if (!allDraftResults.hidden) renderAllDraftResults();
 });
+for (const option of [caseSensitiveSearch, wholeWordSearch]) {
+  option.addEventListener("change", () => {
+    activeMatchIndex = -1;
+    showFindStatus();
+    if (!allDraftResults.hidden) renderAllDraftResults();
+  });
+}
 
 function prefixSelectedLines(prefix) {
   const value = markdownInput.value;
