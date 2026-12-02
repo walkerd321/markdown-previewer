@@ -28,6 +28,7 @@ const allDraftResults = document.querySelector("#allDraftResults");
 const caseSensitiveSearch = document.querySelector("#caseSensitiveSearch");
 const wholeWordSearch = document.querySelector("#wholeWordSearch");
 const lineNumbers = document.querySelector("#lineNumbers");
+const activeLineHighlight = document.querySelector("#activeLineHighlight");
 const shortcutDialog = document.querySelector("#shortcutDialog");
 const outlineToggle = document.querySelector("#outlineToggle");
 const outlinePanel = document.querySelector("#outlinePanel");
@@ -306,6 +307,11 @@ function updateLineNumbers() {
     renderedLineCount = count;
   }
   lineNumbers.scrollTop = markdownInput.scrollTop;
+  const lineHeight = Number.parseFloat(getComputedStyle(markdownInput).lineHeight);
+  const currentLine = markdownInput.value.slice(0, markdownInput.selectionStart).split(/\r\n|\n|\r/).length - 1;
+  const top = 24 + currentLine * lineHeight - markdownInput.scrollTop;
+  activeLineHighlight.style.top = `${top}px`;
+  activeLineHighlight.style.visibility = top + lineHeight > 24 && top < markdownInput.clientHeight ? "visible" : "hidden";
 }
 
 function updatePreview() {
@@ -318,7 +324,7 @@ function updatePreview() {
   updateLineNumbers();
   previewUpdateTimer = setTimeout(() => {
     previewUpdateFrame = requestAnimationFrame(() => {
-      preview.innerHTML = renderMarkdown(markdownInput.value, globalThis.marked, globalThis.DOMPurify);
+      preview.innerHTML = renderMarkdown(markdownInput.value, globalThis.marked, globalThis.DOMPurify, { sourceMetadata: true });
       addCodeCopyButtons();
       const words = markdownInput.value.trim().match(/\S+/g)?.length || 0;
       wordCount.textContent = `${words} ${words === 1 ? "word" : "words"}`;
@@ -357,7 +363,7 @@ function addCodeCopyButtons() {
 function updatePreviewImmediate() {
   if (previewUpdateTimer) clearTimeout(previewUpdateTimer);
   if (previewUpdateFrame) cancelAnimationFrame(previewUpdateFrame);
-  preview.innerHTML = renderMarkdown(markdownInput.value, globalThis.marked, globalThis.DOMPurify);
+  preview.innerHTML = renderMarkdown(markdownInput.value, globalThis.marked, globalThis.DOMPurify, { sourceMetadata: true });
   addCodeCopyButtons();
   const words = markdownInput.value.trim().match(/\S+/g)?.length || 0;
   wordCount.textContent = `${words} ${words === 1 ? "word" : "words"}`;
@@ -798,13 +804,65 @@ syncScroll.addEventListener("change", () => {
 let scrollingFromEditor = false;
 let scrollingFromPreview = false;
 
+function getPreviewSourceBlocks() {
+  const previewBounds = preview.getBoundingClientRect();
+  const paddingTop = Number.parseFloat(getComputedStyle(preview).paddingTop) || 0;
+  return [...preview.querySelectorAll("[data-source-line]")].map((element) => {
+    const bounds = element.getBoundingClientRect();
+    return {
+      element,
+      startLine: Number(element.dataset.sourceLine),
+      endLine: Number(element.dataset.sourceEndLine),
+      top: bounds.top - previewBounds.top + preview.scrollTop - paddingTop,
+      height: Math.max(bounds.height, 1),
+    };
+  }).filter((block) => Number.isFinite(block.startLine) && Number.isFinite(block.endLine));
+}
+
+function scrollPreviewToSourceLine(line) {
+  const blocks = getPreviewSourceBlocks();
+  if (!blocks.length) {
+    const maxSource = markdownInput.scrollHeight - markdownInput.clientHeight;
+    const maxTarget = preview.scrollHeight - preview.clientHeight;
+    if (maxSource > 0 && maxTarget > 0) preview.scrollTop = (markdownInput.scrollTop / maxSource) * maxTarget;
+    return;
+  }
+
+  const block = blocks.find((item) => line >= item.startLine && line <= item.endLine)
+    || blocks.find((item) => item.startLine > line)
+    || blocks[blocks.length - 1];
+  const lineCount = Math.max(1, block.endLine - block.startLine + 1);
+  const fraction = Math.max(0, Math.min(1, (line - block.startLine) / lineCount));
+  const maxScroll = preview.scrollHeight - preview.clientHeight;
+  preview.scrollTop = Math.max(0, Math.min(maxScroll, block.top + fraction * block.height));
+}
+
+function scrollEditorToPreviewPosition() {
+  const blocks = getPreviewSourceBlocks();
+  if (!blocks.length) {
+    const maxSource = preview.scrollHeight - preview.clientHeight;
+    const maxTarget = markdownInput.scrollHeight - markdownInput.clientHeight;
+    if (maxSource > 0 && maxTarget > 0) markdownInput.scrollTop = (preview.scrollTop / maxSource) * maxTarget;
+    return;
+  }
+
+  const viewPosition = preview.scrollTop;
+  const block = blocks.find((item) => viewPosition >= item.top && viewPosition <= item.top + item.height)
+    || blocks.find((item) => item.top > viewPosition)
+    || blocks[blocks.length - 1];
+  const fraction = Math.max(0, Math.min(1, (viewPosition - block.top) / block.height));
+  const lineCount = Math.max(1, block.endLine - block.startLine + 1);
+  const line = block.startLine + Math.floor(fraction * lineCount);
+  const lineHeight = Number.parseFloat(getComputedStyle(markdownInput).lineHeight);
+  markdownInput.scrollTop = Math.max(0, (line - 1) * lineHeight);
+}
+
 markdownInput.addEventListener("scroll", () => {
   if (!syncScroll.checked || scrollingFromPreview) return;
-  const maxSource = markdownInput.scrollHeight - markdownInput.clientHeight;
-  const maxTarget = preview.scrollHeight - preview.clientHeight;
-  if (maxSource <= 0 || maxTarget <= 0) return;
   scrollingFromEditor = true;
-  preview.scrollTop = (markdownInput.scrollTop / maxSource) * maxTarget;
+  const lineHeight = Number.parseFloat(getComputedStyle(markdownInput).lineHeight);
+  const line = Math.floor(markdownInput.scrollTop / lineHeight) + 1;
+  scrollPreviewToSourceLine(line);
   requestAnimationFrame(() => {
     scrollingFromEditor = false;
   });
@@ -812,15 +870,16 @@ markdownInput.addEventListener("scroll", () => {
 
 preview.addEventListener("scroll", () => {
   if (!syncScroll.checked || scrollingFromEditor) return;
-  const maxSource = preview.scrollHeight - preview.clientHeight;
-  const maxTarget = markdownInput.scrollHeight - markdownInput.clientHeight;
-  if (maxSource <= 0 || maxTarget <= 0) return;
   scrollingFromPreview = true;
-  markdownInput.scrollTop = (preview.scrollTop / maxSource) * maxTarget;
+  scrollEditorToPreviewPosition();
   requestAnimationFrame(() => {
     scrollingFromPreview = false;
   });
 });
+
+for (const eventName of ["click", "keyup", "select"]) {
+  markdownInput.addEventListener(eventName, updateLineNumbers);
+}
 
 focusModeButton.addEventListener("click", () => {
   const active = document.body.classList.toggle("focus-mode");

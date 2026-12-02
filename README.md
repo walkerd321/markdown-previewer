@@ -16,6 +16,7 @@ Try the [live Markdown Previewer](https://walkerd321.github.io/markdown-previewe
 - Browse a clickable document outline
 - Search across all named drafts and jump to a matching line
 - Refine search with case-sensitive and whole-word matching
+- Follow source blocks during synchronized scrolling and highlight the active editing line
 - Show Markdown source line numbers while editing
 - Add bold, italic, heading, list, and link markup from a formatting toolbar
 - Open an in-app keyboard shortcut reference

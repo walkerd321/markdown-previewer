@@ -1,4 +1,4 @@
-const CACHE_NAME = "markdown-previewer-v2.8.0";
+const CACHE_NAME = "markdown-previewer-v2.9.0";
 const APP_ASSETS = [
   "./",
   "./index.html",
