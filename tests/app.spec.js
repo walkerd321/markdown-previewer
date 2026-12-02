@@ -147,14 +147,18 @@ test("uses equal-height stacked panes on narrow screens", async ({ page }) => {
   expect(Math.abs(editorHeight - previewHeight)).toBeLessThan(2);
 });
 
-test("uses the full editor pane height without an open find panel", async ({ page }) => {
+test("uses the full editor pane height after the formatting toolbar", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.reload();
 
-  const editorHeight = await page.locator("#editorPane").evaluate((element) => element.getBoundingClientRect().height);
-  const textareaHeight = await page.locator("#markdown").evaluate((element) => element.getBoundingClientRect().height);
-  expect(editorHeight).toBeGreaterThan(200);
-  expect(editorHeight - textareaHeight).toBeLessThan(60);
+  const heights = await page.evaluate(() => ({
+    pane: document.querySelector("#editorPane").getBoundingClientRect().height,
+    header: document.querySelector(".editor-header").getBoundingClientRect().height,
+    toolbar: document.querySelector(".format-toolbar").getBoundingClientRect().height,
+    editor: document.querySelector("#markdown").getBoundingClientRect().height,
+  }));
+  expect(heights.pane).toBeGreaterThan(200);
+  expect(heights.pane - heights.header - heights.toolbar - heights.editor).toBeLessThan(2);
 });
 
 test("updates the preview as Markdown is edited", async ({ page }) => {
@@ -265,8 +269,47 @@ test("finds, replaces, and navigates document text", async ({ page }) => {
   await expect(page.locator("#findStatus")).toHaveText("1 of 2");
 
   await page.getByRole("textbox", { name: "Replace" }).fill("Omega");
-  await page.getByRole("button", { name: "All" }).click();
+  await page.getByRole("button", { name: "All", exact: true }).click();
   await expect(editor).toHaveValue("Omega beta\nOmega gamma");
+});
+
+test("shows line numbers matching the Markdown source lines", async ({ page }) => {
+  await page.getByRole("textbox", { name: "Markdown input" }).fill("# One\nTwo\n\nFour");
+  await expect(page.locator("#lineNumbers")).toHaveText("1\n2\n3\n4");
+});
+
+test("searches all named drafts and jumps to a matching source line", async ({ page }) => {
+  const editor = page.getByRole("textbox", { name: "Markdown input" });
+  await page.getByLabel("Draft name").fill("Reference");
+  await page.getByLabel("Draft name").press("Enter");
+  await editor.fill("# Unique cross-draft phrase");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "New" }).click();
+  await editor.fill("# Current document");
+
+  await page.getByRole("button", { name: "Find" }).click();
+  await page.getByRole("searchbox", { name: "Find" }).fill("Unique cross-draft");
+  await page.getByRole("button", { name: "All drafts" }).click();
+  const result = page.getByRole("button", { name: /Reference · Line 1/ });
+  await expect(result).toBeVisible();
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await result.click();
+  await expect(page.getByLabel("Draft name")).toHaveValue("Reference");
+  await expect(editor).toHaveValue("# Unique cross-draft phrase");
+  await expect(editor).toHaveJSProperty("selectionStart", 2);
+});
+
+test("formats selected Markdown and opens keyboard shortcut help", async ({ page }) => {
+  const editor = page.getByRole("textbox", { name: "Markdown input" });
+  await editor.fill("format me");
+  await editor.evaluate((input) => input.setSelectionRange(0, input.value.length));
+  await page.getByRole("button", { name: "Bold" }).click();
+  await expect(editor).toHaveValue("**format me**");
+
+  await page.getByRole("button", { name: "Keys" }).click();
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toContainText("Ctrl/⌘ + S");
 });
 
 test("shows a clickable document outline", async ({ page }) => {

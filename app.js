@@ -23,6 +23,10 @@ const findReplacePanel = document.querySelector("#findReplacePanel");
 const findInput = document.querySelector("#findInput");
 const replaceInput = document.querySelector("#replaceInput");
 const findStatus = document.querySelector("#findStatus");
+const searchAllDraftsButton = document.querySelector("#searchAllDrafts");
+const allDraftResults = document.querySelector("#allDraftResults");
+const lineNumbers = document.querySelector("#lineNumbers");
+const shortcutDialog = document.querySelector("#shortcutDialog");
 const outlineToggle = document.querySelector("#outlineToggle");
 const outlinePanel = document.querySelector("#outlinePanel");
 const outlineResults = document.querySelector("#outlineResults");
@@ -291,6 +295,16 @@ async function deleteActiveDraft() {
 
 let previewUpdateTimer = null;
 let previewUpdateFrame = null;
+let renderedLineCount = 0;
+
+function updateLineNumbers() {
+  const count = Math.max(1, markdownInput.value.split(/\r\n|\n|\r/).length);
+  if (count !== renderedLineCount) {
+    lineNumbers.textContent = Array.from({ length: count }, (_, index) => index + 1).join("\n");
+    renderedLineCount = count;
+  }
+  lineNumbers.scrollTop = markdownInput.scrollTop;
+}
 
 function updatePreview() {
   if (previewUpdateTimer) clearTimeout(previewUpdateTimer);
@@ -299,6 +313,7 @@ function updatePreview() {
   localStorage.setItem("markdown-previewer-content", markdownInput.value);
   saveActiveDraft({ touch: true });
   draftStatus.textContent = dirty ? "Unsaved file changes" : "Saved locally";
+  updateLineNumbers();
   previewUpdateTimer = setTimeout(() => {
     previewUpdateFrame = requestAnimationFrame(() => {
       preview.innerHTML = renderMarkdown(markdownInput.value, globalThis.marked, globalThis.DOMPurify);
@@ -344,6 +359,7 @@ function updatePreviewImmediate() {
   addCodeCopyButtons();
   const words = markdownInput.value.trim().match(/\S+/g)?.length || 0;
   wordCount.textContent = `${words} ${words === 1 ? "word" : "words"}`;
+  updateLineNumbers();
   draftStatus.textContent = dirty ? "Unsaved file changes" : "Saved locally";
   if (!qualityPanel.hidden) renderQualityResults();
   if (!outlinePanel.hidden) renderOutline();
@@ -552,6 +568,105 @@ document.querySelector("#replaceAll").addEventListener("click", () => {
   activeMatchIndex = -1;
   showFindStatus();
 });
+
+function renderAllDraftResults() {
+  const query = findInput.value;
+  allDraftResults.replaceChildren();
+  if (!query) {
+    const empty = document.createElement("span");
+    empty.className = "all-draft-empty";
+    empty.textContent = "Enter text to search all drafts.";
+    allDraftResults.append(empty);
+    findStatus.textContent = "";
+    return;
+  }
+
+  saveActiveDraft();
+  const normalizedQuery = query.toLowerCase();
+  const results = [];
+  for (const draft of drafts) {
+    const content = draft.content;
+    const normalizedContent = content.toLowerCase();
+    let offset = 0;
+    while (results.length < 200) {
+      const start = normalizedContent.indexOf(normalizedQuery, offset);
+      if (start === -1) break;
+      const lineStart = content.lastIndexOf("\n", start - 1) + 1;
+      const lineEnd = content.indexOf("\n", start);
+      const snippet = content.slice(lineStart, lineEnd === -1 ? content.length : lineEnd).trim();
+      const line = content.slice(0, start).split("\n").length;
+      results.push({ draftId: draft.id, draftName: draft.name, start, line, snippet });
+      offset = start + Math.max(query.length, 1);
+    }
+    if (results.length >= 200) break;
+  }
+
+  if (!results.length) {
+    const empty = document.createElement("span");
+    empty.className = "all-draft-empty";
+    empty.textContent = "No matches across drafts.";
+    allDraftResults.append(empty);
+    findStatus.textContent = "No matches across drafts";
+    return;
+  }
+
+  for (const result of results) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "all-draft-result";
+    button.textContent = `${result.draftName} · Line ${result.line} · ${result.snippet}`;
+    button.title = button.textContent;
+    button.addEventListener("click", () => {
+      if (result.draftId !== activeDraftId) selectDraft(result.draftId);
+      if (activeDraftId !== result.draftId) return;
+      findInput.value = query;
+      const matchIndex = findMatches(query).findIndex((match) => match.start === result.start);
+      if (matchIndex === -1) return;
+      activeMatchIndex = matchIndex;
+      const match = findMatches(query)[matchIndex];
+      markdownInput.focus();
+      markdownInput.setSelectionRange(match.start, match.end);
+      showFindStatus();
+    });
+    allDraftResults.append(button);
+  }
+  findStatus.textContent = results.length === 200
+    ? "Showing first 200 matches across drafts"
+    : `${results.length} ${results.length === 1 ? "match" : "matches"} across drafts`;
+}
+
+searchAllDraftsButton.addEventListener("click", () => {
+  const isExpanded = searchAllDraftsButton.getAttribute("aria-expanded") === "true";
+  searchAllDraftsButton.setAttribute("aria-expanded", String(!isExpanded));
+  allDraftResults.hidden = isExpanded;
+  if (!isExpanded) renderAllDraftResults();
+});
+findInput.addEventListener("input", () => {
+  if (!allDraftResults.hidden) renderAllDraftResults();
+});
+
+function prefixSelectedLines(prefix) {
+  const value = markdownInput.value;
+  const selectionStart = markdownInput.selectionStart;
+  const selectionEnd = markdownInput.selectionEnd;
+  const firstLineStart = value.lastIndexOf("\n", Math.max(0, selectionStart - 1)) + 1;
+  const lastSelectedCharacter = selectionEnd > selectionStart ? selectionEnd - 1 : selectionStart;
+  const nextLineBreak = value.indexOf("\n", lastSelectedCharacter);
+  const blockEnd = nextLineBreak === -1 ? value.length : nextLineBreak;
+  const lines = value.slice(firstLineStart, blockEnd).split("\n");
+  const updated = lines.map((line) => (line ? `${prefix}${line}` : line)).join("\n");
+  markdownInput.setRangeText(updated, firstLineStart, blockEnd, "select");
+  dirty = markdownInput.value !== exportedBaseline;
+  updatePreview();
+  markdownInput.focus();
+}
+
+document.querySelector("#boldButton").addEventListener("click", () => wrapSelection("**"));
+document.querySelector("#italicButton").addEventListener("click", () => wrapSelection("*"));
+document.querySelector("#headingButton").addEventListener("click", () => prefixSelectedLines("# "));
+document.querySelector("#listButton").addEventListener("click", () => prefixSelectedLines("- "));
+document.querySelector("#linkButton").addEventListener("click", insertLink);
+document.querySelector("#shortcutButton").addEventListener("click", () => shortcutDialog.showModal());
 
 function downloadFile(filename, contents, type) {
   const blob = new Blob([contents], { type });
@@ -820,6 +935,7 @@ markdownInput.addEventListener("input", () => {
   draftStatus.textContent = dirty ? "Unsaved file changes" : "Saved locally";
   updatePreview();
 });
+markdownInput.addEventListener("scroll", updateLineNumbers);
 markdownInput.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && document.body.classList.contains("focus-mode")) {
     focusModeButton.click();

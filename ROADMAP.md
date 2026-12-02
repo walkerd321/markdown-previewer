@@ -34,6 +34,8 @@ The remaining work should:
 
 **Priority: high**
 
+**Release status: in progress; v2.7.0 adds cross-draft search, line numbers, formatting controls, and shortcut help**
+
 - Add a document picker for recent drafts and explicit open/save actions.
 - Store named drafts in IndexedDB instead of relying only on localStorage.
 - Add migration and recovery from the existing localStorage draft.
