@@ -290,6 +290,23 @@ test("pauses editor syntax highlighting for large documents", async ({ page }) =
     .toHaveAttribute("title", /pauses above 100,000 characters/i);
 });
 
+test("highlights recognized fenced-code languages and leaves unknown ones readable", async ({ page }) => {
+  const editor = page.getByRole("textbox", { name: "Markdown input" });
+  const source = "```javascript\nconst answer = 42;\n```";
+  await editor.fill(source);
+
+  const code = page.locator("#preview pre code");
+  await expect(code).toContainText("const answer = 42;");
+  await expect(code.locator(".hljs-keyword").first()).toHaveText("const");
+  await expect(code.locator(".hljs-number").first()).toHaveText("42");
+  await expect(editor).toHaveValue(source);
+
+  await editor.fill("```not-a-real-language\nconst plain = 1;\n```");
+  const unknownCode = page.locator("#preview pre code");
+  await expect(unknownCode).toContainText("const plain = 1;");
+  await expect(unknownCode.locator(".hljs-keyword")).toHaveCount(0);
+});
+
 test("embeds a pasted image as a local Markdown data URL", async ({ page }) => {
   await page.getByRole("textbox", { name: "Markdown input" }).evaluate((input) => {
     input.focus();

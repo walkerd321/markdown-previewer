@@ -784,6 +784,31 @@ textarea {
   background: transparent;
 }
 
+.preview .hljs-keyword,
+.preview .hljs-meta,
+.preview .hljs-selector-tag,
+.preview .hljs-built_in {
+  color: var(--syntax-meta);
+}
+
+.preview .hljs-string,
+.preview .hljs-attr,
+.preview .hljs-attribute,
+.preview .hljs-template-tag {
+  color: var(--syntax-string);
+}
+
+.preview .hljs-number,
+.preview .hljs-literal,
+.preview .hljs-type {
+  color: var(--blue);
+}
+
+.preview .hljs-comment {
+  color: var(--muted);
+  font-style: italic;
+}
+
 .preview pre {
   position: relative;
   padding-top: 38px;

@@ -34,7 +34,7 @@ The remaining work should:
 
 **Priority: high**
 
-**Release status: in progress; v2.7.0 added cross-draft search, line numbers, formatting controls, and shortcut help. v2.8.0 added case-sensitive and whole-word search. v2.9.0 added source-aware scrolling and active-line highlighting. v2.10.0 adds toggleable Markdown syntax highlighting.**
+**Release status: in progress; v2.7.0 added cross-draft search, line numbers, formatting controls, and shortcut help. v2.8.0 added case-sensitive and whole-word search. v2.9.0 added source-aware scrolling and active-line highlighting. v2.10.0 added toggleable Markdown syntax highlighting. v2.11.0 adds language-aware code-fence highlighting.**
 
 - Add a document picker for recent drafts and explicit open/save actions.
 - Store named drafts in IndexedDB instead of relying only on localStorage.
@@ -60,6 +60,8 @@ The remaining work should:
 **Delivered across v2.7.0–v2.9.0:** cross-draft search, case/whole-word matching, formatting toolbar, shortcut reference, source line numbers, active-line highlight, and source-aware synchronized scrolling.
 
 **Delivered in v2.10.0:** toggleable Markdown source highlighting, with plain-text editing retained for large documents.
+
+**Delivered in v2.11.0:** recognized code-fence languages are highlighted in the live preview; unknown languages remain plain text.
 
 - Add replace across all named drafts.
 - Add regular-expression search once it can run without blocking the editor.
@@ -219,17 +221,20 @@ The remaining work should:
 ### v2.11.0: editing performance
 
 - Language-aware code-fence highlighting
+
+### v2.12.0: editing performance
+
 - Worker-based parsing and large-document protections
 - Foldable sections and mobile outline
 
-### v2.12.0: publishing
+### v2.13.0: publishing
 
 - Mermaid and task lists
 - Front matter
 - Enhanced HTML/PDF export
 - Image file workflow
 
-### v2.13.0: accessibility
+### v2.14.0: accessibility
 
 - Keyboard and screen-reader audit
 - Reduced motion

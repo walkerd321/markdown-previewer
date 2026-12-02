@@ -8,7 +8,12 @@ function addSourceLineAttributes(html, token) {
   );
 }
 
-export function renderMarkdown(markdown, markdownParser, sanitizer, { sourceMetadata = false } = {}) {
+export function renderMarkdown(
+  markdown,
+  markdownParser,
+  sanitizer,
+  { sourceMetadata = false, highlightCodeBlocks = false } = {},
+) {
   const usedHeadingIds = collectExplicitHtmlIds(markdown);
   const renderer = new markdownParser.Renderer();
   const tokens = markdownParser.lexer(markdown, { gfm: true, breaks: false });
@@ -33,13 +38,26 @@ export function renderMarkdown(markdown, markdownParser, sanitizer, { sourceMeta
     );
   };
   const defaultRenderer = new markdownParser.Renderer();
-  for (const method of ["paragraph", "code", "list", "blockquote", "table", "hr", "html"]) {
+  for (const method of ["paragraph", "list", "blockquote", "table", "hr", "html"]) {
     const defaultMethod = defaultRenderer[method];
     if (typeof defaultMethod !== "function") continue;
     renderer[method] = function (token) {
       return addSourceLineAttributes(defaultMethod.call(this, token), token);
     };
   }
+  renderer.code = function (token) {
+    let html = defaultRenderer.code.call(this, token);
+    if (highlightCodeBlocks && token.lang) {
+      const language = token.lang.trim().split(/\s+/, 1)[0].toLowerCase();
+      const highlighter = globalThis.hljs;
+      if (!highlighter) throw new Error("Highlight.js is required to highlight fenced code blocks.");
+      if (highlighter.getLanguage(language)) {
+        const highlighted = highlighter.highlight(token.text, { language, ignoreIllegals: true }).value;
+        html = html.replace(/(<code\b[^>]*>)[\s\S]*?(<\/code>)/, `$1${highlighted}$2`);
+      }
+    }
+    return addSourceLineAttributes(html, token);
+  };
 
   const html = markdownParser.parser(tokens, {
     gfm: true,

@@ -355,7 +355,10 @@ function updatePreview() {
   renderEditorHighlight();
   previewUpdateTimer = setTimeout(() => {
     previewUpdateFrame = requestAnimationFrame(() => {
-      preview.innerHTML = renderMarkdown(markdownInput.value, globalThis.marked, globalThis.DOMPurify, { sourceMetadata: true });
+      preview.innerHTML = renderMarkdown(markdownInput.value, globalThis.marked, globalThis.DOMPurify, {
+        sourceMetadata: true,
+        highlightCodeBlocks: markdownInput.value.length <= MAX_HIGHLIGHT_CHARS,
+      });
       addCodeCopyButtons();
       const words = markdownInput.value.trim().match(/\S+/g)?.length || 0;
       wordCount.textContent = `${words} ${words === 1 ? "word" : "words"}`;
@@ -394,7 +397,10 @@ function addCodeCopyButtons() {
 function updatePreviewImmediate() {
   if (previewUpdateTimer) clearTimeout(previewUpdateTimer);
   if (previewUpdateFrame) cancelAnimationFrame(previewUpdateFrame);
-  preview.innerHTML = renderMarkdown(markdownInput.value, globalThis.marked, globalThis.DOMPurify, { sourceMetadata: true });
+  preview.innerHTML = renderMarkdown(markdownInput.value, globalThis.marked, globalThis.DOMPurify, {
+    sourceMetadata: true,
+    highlightCodeBlocks: markdownInput.value.length <= MAX_HIGHLIGHT_CHARS,
+  });
   addCodeCopyButtons();
   const words = markdownInput.value.trim().match(/\S+/g)?.length || 0;
   wordCount.textContent = `${words} ${words === 1 ? "word" : "words"}`;

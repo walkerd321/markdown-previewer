@@ -18,6 +18,7 @@ Try the [live Markdown Previewer](https://walkerd321.github.io/markdown-previewe
 - Refine search with case-sensitive and whole-word matching
 - Follow source blocks during synchronized scrolling and highlight the active editing line
 - Optionally highlight Markdown syntax while editing, with plain-text fallback for documents over 100,000 characters
+- Colorize recognized fenced-code languages in the live preview
 - Third-party license notices are included with the bundled assets in `vendor/`
 - Show Markdown source line numbers while editing
 - Add bold, italic, heading, list, and link markup from a formatting toolbar
