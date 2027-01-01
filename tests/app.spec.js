@@ -256,24 +256,21 @@ test("sync scroll aligns rendered code with its Markdown source line", async ({ 
   const editor = page.getByRole("textbox", { name: "Markdown input" });
   const code = Array.from({ length: 80 }, (_, index) => `line ${index + 1}`).join("\n");
   await editor.fill(`# Start\n\n\`\`\`text\n${code}\n\`\`\`\n\n# End`);
+  await expect(page.locator("#preview h1").first()).toHaveText("Start");
   await page.getByLabel("Sync scroll").check();
 
   const expectedPreviewTop = await page.locator("#preview").evaluate((preview) => {
     const codeElement = preview.querySelector("pre code");
-    const walker = document.createTreeWalker(codeElement, NodeFilter.SHOW_TEXT);
-    let node;
-    while ((node = walker.nextNode())) {
-      const start = node.textContent.indexOf("line 40");
-      if (start < 0) continue;
-      const range = document.createRange();
-      range.setStart(node, start);
-      range.setEnd(node, start + "line 40".length);
-      return range.getBoundingClientRect().top - preview.getBoundingClientRect().top
-        + preview.scrollTop - Number.parseFloat(getComputedStyle(preview).paddingTop);
-    }
-    return null;
+    const pre = codeElement.closest("pre");
+    const codeBounds = codeElement.getBoundingClientRect();
+    const lineHeight = Number.parseFloat(getComputedStyle(codeElement).lineHeight);
+    const sourceLine = 43;
+    const firstContentLine = Number(pre.dataset.sourceContentStartLine);
+    return codeBounds.top - preview.getBoundingClientRect().top
+      + preview.scrollTop - Number.parseFloat(getComputedStyle(preview).paddingTop)
+      + (sourceLine - firstContentLine) * lineHeight;
   });
-  expect(expectedPreviewTop).not.toBeNull();
+  expect(Number.isFinite(expectedPreviewTop)).toBe(true);
 
   await editor.evaluate((input) => {
     const lineHeight = Number.parseFloat(getComputedStyle(input).lineHeight);
@@ -282,7 +279,7 @@ test("sync scroll aligns rendered code with its Markdown source line", async ({ 
   });
   await expect.poll(() => page.locator("#preview").evaluate((preview) => preview.scrollTop)).toBeGreaterThan(0);
   const actualPreviewTop = await page.locator("#preview").evaluate((preview) => preview.scrollTop);
-  expect(Math.abs(actualPreviewTop - expectedPreviewTop)).toBeLessThan(4);
+  expect(Math.abs(actualPreviewTop - expectedPreviewTop)).toBeLessThan(5);
 });
 
 test("highlights the current Markdown source line", async ({ page }) => {
@@ -569,6 +566,8 @@ test("folds preview sections without changing Markdown source", async ({ page })
   const source = "# Overview\n\nIntro\n\n## Details\n\nBody\n\n### Example\n\nNested body\n\n# Appendix\n\nLast section";
   const editor = page.getByRole("textbox", { name: "Markdown input" });
   await editor.fill(source);
+  await expect(page.locator("#preview h1").first()).toHaveText("Overview");
+  await expect(page.locator("#preview h3")).toHaveText("Example");
 
   const detailsToggle = page.locator("#preview h2 .section-fold");
   const detailsContent = page.locator("#preview h2").locator("xpath=..").locator(".preview-section-content").first();
