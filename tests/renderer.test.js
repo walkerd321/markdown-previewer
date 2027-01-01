@@ -45,7 +45,8 @@ describe("renderMarkdown", () => {
 
     assert.match(html, /<p data-source-line="1" data-source-end-line="1">Intro<\/p>/);
     assert.match(html, /<h2 data-source-line="3" data-source-end-line="3" id="details">Details<\/h2>/);
-    assert.match(html, /<pre data-source-line="5" data-source-end-line="8">/);
+    assert.match(html, /<pre[^>]*data-source-line="5" data-source-end-line="8"/);
+    assert.match(html, /<pre[^>]*data-source-content-start-line="6" data-source-content-end-line="7"/);
     assert.match(html, /<table data-source-line="10" data-source-end-line="12">/);
   });
 

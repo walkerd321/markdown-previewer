@@ -47,6 +47,17 @@ export function renderMarkdown(
   }
   renderer.code = function (token) {
     let html = defaultRenderer.code.call(this, token);
+    const openingLine = (token.raw || "").split(/\r\n|\n|\r/, 1)[0] || "";
+    if (/^\s*(?:`{3,}|~{3,})/.test(openingLine)
+      && Number.isInteger(token.sourceLine)
+      && Number.isInteger(token.sourceEndLine)) {
+      const contentStartLine = token.sourceLine + 1;
+      const contentEndLine = Math.max(contentStartLine, token.sourceEndLine - 1);
+      html = html.replace(
+        /^<pre(?=[\s>])/,
+        `<pre data-source-content-start-line="${contentStartLine}" data-source-content-end-line="${contentEndLine}"`,
+      );
+    }
     if (highlightCodeBlocks && token.lang) {
       const language = token.lang.trim().split(/\s+/, 1)[0].toLowerCase();
       const highlighter = globalThis.hljs;

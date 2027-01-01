@@ -951,12 +951,23 @@ function getPreviewSourceBlocks() {
     .filter((element) => element.getClientRects().length > 0)
     .map((element) => {
       const bounds = element.getBoundingClientRect();
+      const code = element.querySelector("code");
+      const codeBounds = Number.isFinite(Number(element.dataset.sourceContentStartLine))
+        && Number.isFinite(Number(element.dataset.sourceContentEndLine))
+        ? code?.getBoundingClientRect()
+        : null;
       return {
         element,
         startLine: Number(element.dataset.sourceLine),
         endLine: Number(element.dataset.sourceEndLine),
         top: bounds.top - previewBounds.top + preview.scrollTop - paddingTop,
         height: Math.max(bounds.height, 1),
+        contentStartLine: Number(element.dataset.sourceContentStartLine),
+        contentEndLine: Number(element.dataset.sourceContentEndLine),
+        contentTop: codeBounds
+          ? codeBounds.top - previewBounds.top + preview.scrollTop - paddingTop
+          : null,
+        contentHeight: codeBounds ? Math.max(codeBounds.height, 1) : null,
       };
     })
     .filter((block) => Number.isFinite(block.startLine) && Number.isFinite(block.endLine));
@@ -974,10 +985,20 @@ function scrollPreviewToSourceLine(line) {
   const block = blocks.find((item) => line >= item.startLine && line <= item.endLine)
     || blocks.find((item) => item.startLine > line)
     || blocks[blocks.length - 1];
-  const lineCount = Math.max(1, block.endLine - block.startLine + 1);
-  const fraction = Math.max(0, Math.min(1, (line - block.startLine) / lineCount));
+  const hasCodeContentRange = Number.isFinite(block.contentStartLine)
+    && Number.isFinite(block.contentEndLine)
+    && Number.isFinite(block.contentTop)
+    && Number.isFinite(block.contentHeight);
+  const lineCount = hasCodeContentRange
+    ? Math.max(1, block.contentEndLine - block.contentStartLine + 1)
+    : Math.max(1, block.endLine - block.startLine + 1);
+  const fraction = hasCodeContentRange
+    ? Math.max(0, Math.min(1, (line - block.contentStartLine) / lineCount))
+    : Math.max(0, Math.min(1, (line - block.startLine) / lineCount));
   const maxScroll = preview.scrollHeight - preview.clientHeight;
-  preview.scrollTop = Math.max(0, Math.min(maxScroll, block.top + fraction * block.height));
+  const top = hasCodeContentRange ? block.contentTop : block.top;
+  const height = hasCodeContentRange ? block.contentHeight : block.height;
+  preview.scrollTop = Math.max(0, Math.min(maxScroll, top + fraction * height));
 }
 
 function scrollEditorToPreviewPosition() {
@@ -993,9 +1014,20 @@ function scrollEditorToPreviewPosition() {
   const block = blocks.find((item) => viewPosition >= item.top && viewPosition <= item.top + item.height)
     || blocks.find((item) => item.top > viewPosition)
     || blocks[blocks.length - 1];
-  const fraction = Math.max(0, Math.min(1, (viewPosition - block.top) / block.height));
-  const lineCount = Math.max(1, block.endLine - block.startLine + 1);
-  const line = block.startLine + Math.floor(fraction * lineCount);
+  const hasCodeContentRange = Number.isFinite(block.contentStartLine)
+    && Number.isFinite(block.contentEndLine)
+    && Number.isFinite(block.contentTop)
+    && Number.isFinite(block.contentHeight);
+  const top = hasCodeContentRange ? block.contentTop : block.top;
+  const height = hasCodeContentRange ? block.contentHeight : block.height;
+  const fraction = Math.max(0, Math.min(1, (viewPosition - top) / height));
+  const lineCount = hasCodeContentRange
+    ? Math.max(1, block.contentEndLine - block.contentStartLine + 1)
+    : Math.max(1, block.endLine - block.startLine + 1);
+  const startLine = hasCodeContentRange ? block.contentStartLine : block.startLine;
+  const line = hasCodeContentRange
+    ? startLine + fraction * lineCount
+    : startLine + Math.floor(fraction * lineCount);
   const lineHeight = Number.parseFloat(getComputedStyle(markdownInput).lineHeight);
   markdownInput.scrollTop = Math.max(0, (line - 1) * lineHeight);
 }
@@ -1004,7 +1036,7 @@ markdownInput.addEventListener("scroll", () => {
   if (!syncScroll.checked || scrollingFromPreview) return;
   scrollingFromEditor = true;
   const lineHeight = Number.parseFloat(getComputedStyle(markdownInput).lineHeight);
-  const line = Math.floor(markdownInput.scrollTop / lineHeight) + 1;
+  const line = markdownInput.scrollTop / lineHeight + 1;
   scrollPreviewToSourceLine(line);
   requestAnimationFrame(() => {
     scrollingFromEditor = false;

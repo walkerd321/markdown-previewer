@@ -82,7 +82,7 @@ The remaining work should:
 - Scroll synchronization remains accurate with long lists, code blocks, and headings.
 - Syntax highlighting does not alter the underlying Markdown.
 
-## Phase 3: Markdown and publishing expansion
+## Phase 3: Markdown, structured data, and publishing expansion
 
 **Priority: medium**
 
@@ -97,6 +97,9 @@ The remaining work should:
 - Add PDF export if the browser print pipeline cannot cover it.
 - Add document front matter editing and rendering controls.
 - Add document outline navigation to exported HTML.
+- Add a multi-file Markdown workspace: open a set of `.md` files, follow relative Markdown links between them, and navigate between open documents.
+- Add local JSON editing and formatting with built-in JSON Schema validation.
+- Add local XML editing and formatting with full XSD validation and XPath query tools.
 
 **Acceptance criteria**
 
@@ -104,6 +107,9 @@ The remaining work should:
 - Unsupported or disabled extensions have clear errors or fallback rendering.
 - HTML and print exports remain sanitized and visually consistent.
 - Exported documents do not depend on application-local state.
+- Relative links between imported Markdown files open the correct document and preserve a clear way back through the workspace.
+- JSON formatting and schema validation report actionable locations without uploading document or schema content.
+- XML formatting, XSD validation, and XPath tools work locally and report actionable errors for invalid input.
 
 ## Phase 4: accessibility and internationalization
 
@@ -242,6 +248,18 @@ The remaining work should:
 - Reduced motion
 - Localization foundation
 - Responsive-layout verification
+
+### v2.15.0: multi-file Markdown workspaces
+
+- Import and manage a set of Markdown files in one workspace
+- Follow relative links between workspace documents
+- Navigate between open documents and return to the originating document
+
+### v2.16.0: structured data tools
+
+- Format and validate JSON with local JSON Schema support
+- Format XML and validate against XSD locally
+- Evaluate XPath queries against the active XML document
 
 ### v3.0.0: hardened public release
 
