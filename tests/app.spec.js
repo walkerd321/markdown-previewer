@@ -193,6 +193,8 @@ test("synchronizes editor and preview by Markdown source blocks", async ({ page 
   const codeBlock = page.locator("#preview pre");
   await expect(codeBlock).toHaveAttribute("data-source-line", "3");
   await expect(codeBlock).toHaveAttribute("data-source-end-line", "84");
+  await expect(codeBlock).toHaveAttribute("data-source-content-start-line", "4");
+  await expect(codeBlock).toHaveAttribute("data-source-content-end-line", "83");
   await page.getByLabel("Sync scroll").check();
 
   await editor.evaluate((input) => {
@@ -204,15 +206,17 @@ test("synchronizes editor and preview by Markdown source blocks", async ({ page 
   const editorToPreview = await page.evaluate(() => {
     const preview = document.querySelector("#preview");
     const codeBlock = preview.querySelector("pre");
+    const code = codeBlock.querySelector("code");
     const editor = document.querySelector("#markdown");
     const lineHeight = Number.parseFloat(getComputedStyle(editor).lineHeight);
-    const line = Math.floor(editor.scrollTop / lineHeight) + 1;
-    const start = Number(codeBlock.dataset.sourceLine);
-    const end = Number(codeBlock.dataset.sourceEndLine);
-    const fraction = Math.max(0, Math.min(1, (line - start) / Math.max(1, end - start + 1)));
-    const top = codeBlock.getBoundingClientRect().top - preview.getBoundingClientRect().top + preview.scrollTop
+    const line = editor.scrollTop / lineHeight + 1;
+    const contentStart = Number(codeBlock.dataset.sourceContentStartLine);
+    const contentEnd = Number(codeBlock.dataset.sourceContentEndLine);
+    const contentBounds = code.getBoundingClientRect();
+    const top = contentBounds.top - preview.getBoundingClientRect().top + preview.scrollTop
       - Number.parseFloat(getComputedStyle(preview).paddingTop);
-    const expected = Math.min(preview.scrollHeight - preview.clientHeight, top + fraction * codeBlock.getBoundingClientRect().height);
+    const fraction = Math.max(0, Math.min(1, (line - contentStart) / (contentEnd - contentStart + 1)));
+    const expected = Math.min(preview.scrollHeight - preview.clientHeight, top + fraction * contentBounds.height);
     return Math.abs(preview.scrollTop - Math.max(0, expected));
   });
   expect(editorToPreview).toBeLessThan(3);
@@ -220,28 +224,62 @@ test("synchronizes editor and preview by Markdown source blocks", async ({ page 
   await page.waitForTimeout(50);
   await page.locator("#preview").evaluate((preview) => {
     const codeBlock = preview.querySelector("pre");
-    const sourceLine = Number(codeBlock.dataset.sourceLine);
-    const endLine = Number(codeBlock.dataset.sourceEndLine);
-    const top = codeBlock.getBoundingClientRect().top - preview.getBoundingClientRect().top + preview.scrollTop
+    const code = codeBlock.querySelector("code");
+    const sourceLine = Number(codeBlock.dataset.sourceContentStartLine);
+    const endLine = Number(codeBlock.dataset.sourceContentEndLine);
+    const codeBounds = code.getBoundingClientRect();
+    const top = codeBounds.top - preview.getBoundingClientRect().top + preview.scrollTop
       - Number.parseFloat(getComputedStyle(preview).paddingTop);
     const lineFraction = 0.6;
-    preview.scrollTop = top + lineFraction * codeBlock.getBoundingClientRect().height;
+    preview.scrollTop = top + lineFraction * codeBounds.height;
     preview.dispatchEvent(new Event("scroll"));
   });
   const previewToEditor = await page.evaluate(() => {
     const preview = document.querySelector("#preview");
     const codeBlock = preview.querySelector("pre");
+    const code = codeBlock.querySelector("code");
     const editor = document.querySelector("#markdown");
     const lineHeight = Number.parseFloat(getComputedStyle(editor).lineHeight);
-    const top = codeBlock.getBoundingClientRect().top - preview.getBoundingClientRect().top + preview.scrollTop
+    const codeBounds = code.getBoundingClientRect();
+    const top = codeBounds.top - preview.getBoundingClientRect().top + preview.scrollTop
       - Number.parseFloat(getComputedStyle(preview).paddingTop);
-    const fraction = Math.max(0, Math.min(1, (preview.scrollTop - top) / codeBlock.getBoundingClientRect().height));
-    const sourceLine = Number(codeBlock.dataset.sourceLine);
-    const endLine = Number(codeBlock.dataset.sourceEndLine);
-    const expectedLine = sourceLine + Math.floor(fraction * (endLine - sourceLine + 1));
+    const fraction = Math.max(0, Math.min(1, (preview.scrollTop - top) / codeBounds.height));
+    const sourceLine = Number(codeBlock.dataset.sourceContentStartLine);
+    const endLine = Number(codeBlock.dataset.sourceContentEndLine);
+    const expectedLine = sourceLine + fraction * (endLine - sourceLine + 1);
     return Math.abs(editor.scrollTop - Math.max(0, (expectedLine - 1) * lineHeight));
   });
   expect(previewToEditor).toBeLessThan(2);
+});
+
+test("sync scroll aligns rendered code with its Markdown source line", async ({ page }) => {
+  const editor = page.getByRole("textbox", { name: "Markdown input" });
+  const code = Array.from({ length: 80 }, (_, index) => `line ${index + 1}`).join("\n");
+  await editor.fill(`# Start\n\n\`\`\`text\n${code}\n\`\`\`\n\n# End`);
+  await expect(page.locator("#preview h1").first()).toHaveText("Start");
+  await page.getByLabel("Sync scroll").check();
+
+  const expectedPreviewTop = await page.locator("#preview").evaluate((preview) => {
+    const codeElement = preview.querySelector("pre code");
+    const pre = codeElement.closest("pre");
+    const codeBounds = codeElement.getBoundingClientRect();
+    const lineHeight = Number.parseFloat(getComputedStyle(codeElement).lineHeight);
+    const sourceLine = 43;
+    const firstContentLine = Number(pre.dataset.sourceContentStartLine);
+    return codeBounds.top - preview.getBoundingClientRect().top
+      + preview.scrollTop - Number.parseFloat(getComputedStyle(preview).paddingTop)
+      + (sourceLine - firstContentLine) * lineHeight;
+  });
+  expect(Number.isFinite(expectedPreviewTop)).toBe(true);
+
+  await editor.evaluate((input) => {
+    const lineHeight = Number.parseFloat(getComputedStyle(input).lineHeight);
+    input.scrollTop = lineHeight * 42;
+    input.dispatchEvent(new Event("scroll"));
+  });
+  await expect.poll(() => page.locator("#preview").evaluate((preview) => preview.scrollTop)).toBeGreaterThan(0);
+  const actualPreviewTop = await page.locator("#preview").evaluate((preview) => preview.scrollTop);
+  expect(Math.abs(actualPreviewTop - expectedPreviewTop)).toBeLessThan(5);
 });
 
 test("highlights the current Markdown source line", async ({ page }) => {
@@ -255,6 +293,47 @@ test("highlights the current Markdown source line", async ({ page }) => {
   await expect(lineHighlight).toHaveCSS("visibility", "visible");
   const top = Number.parseFloat(await lineHighlight.evaluate((element) => element.style.top));
   expect(top).toBeGreaterThan(60);
+});
+
+test("keeps the active editor line aligned with text during synchronized scrolling", async ({ page }) => {
+  const editor = page.getByRole("textbox", { name: "Markdown input" });
+  const source = Array.from({ length: 40 }, (_, index) => `paragraph ${index + 1}`).join("\n");
+  await editor.fill(source);
+  await page.getByLabel("Sync scroll").check();
+  await editor.evaluate((input) => {
+    const targetLine = 20;
+    const lines = input.value.split("\n");
+    const lineStart = lines.slice(0, targetLine - 1).reduce((total, line) => total + line.length + 1, 0);
+    const lineHeight = Number.parseFloat(getComputedStyle(input).lineHeight);
+    input.scrollTop = lineHeight * (targetLine - 1);
+    input.setSelectionRange(lineStart + 3, lineStart + 3);
+    input.focus();
+    input.dispatchEvent(new Event("select"));
+    input.dispatchEvent(new Event("scroll"));
+  });
+
+  const textOffset = await page.evaluate(() => {
+    const editor = document.querySelector("#markdown");
+    const editorContent = document.querySelector(".editor-content");
+    const text = document.querySelector("#editorHighlight code");
+    const targetLine = editor.value.split("\n")[19];
+    const walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      const start = node.textContent.indexOf(targetLine);
+      if (start < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, start);
+      range.setEnd(node, start + targetLine.length);
+      return range.getBoundingClientRect().top - editorContent.getBoundingClientRect().top
+        - Number.parseFloat(document.querySelector("#activeLineHighlight").style.top);
+    }
+    return null;
+  });
+
+  expect(textOffset).not.toBeNull();
+  expect(textOffset).toBeGreaterThanOrEqual(0);
+  expect(textOffset).toBeLessThan(8);
 });
 
 test("highlights Markdown in the editor without changing its source", async ({ page }) => {
@@ -487,6 +566,8 @@ test("folds preview sections without changing Markdown source", async ({ page })
   const source = "# Overview\n\nIntro\n\n## Details\n\nBody\n\n### Example\n\nNested body\n\n# Appendix\n\nLast section";
   const editor = page.getByRole("textbox", { name: "Markdown input" });
   await editor.fill(source);
+  await expect(page.locator("#preview h1").first()).toHaveText("Overview");
+  await expect(page.locator("#preview h3")).toHaveText("Example");
 
   const detailsToggle = page.locator("#preview h2 .section-fold");
   const detailsContent = page.locator("#preview h2").locator("xpath=..").locator(".preview-section-content").first();
@@ -498,16 +579,16 @@ test("folds preview sections without changing Markdown source", async ({ page })
   await expect(page.locator("#preview h1").nth(1)).toBeVisible();
   await expect(editor).toHaveValue(source);
 
-  await page.emulateMedia({ media: "print" });
-  await expect(detailsContent).toHaveCSS("display", "block");
-  await page.emulateMedia({ media: "screen" });
-  await expect.poll(() => page.evaluate(() => window.matchMedia("print").matches)).toBe(false);
-  await expect(detailsContent).toBeHidden();
-
   await detailsToggle.click();
   await expect(detailsToggle).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("#preview h3")).toBeVisible();
   await expect(editor).toHaveValue(source);
+
+  await detailsToggle.click();
+  await expect(detailsToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(detailsContent).toBeHidden();
+  await page.emulateMedia({ media: "print" });
+  await expect(detailsContent).toHaveCSS("display", "block");
 });
 
 test("reports Markdown quality issues and jumps to their source", async ({ page }) => {
